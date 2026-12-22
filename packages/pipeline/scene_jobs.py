@@ -8,9 +8,10 @@ from packages.providers import scene as provider
 
 UNKNOWN = "unknown_outcome"
 LEGAL = {
-    "queued": {"running", "cancelled", "superseded"},
-    "running": {"succeeded", "failed", "superseded", UNKNOWN},
-    UNKNOWN: {"failed", "superseded"},
+    "queued": {"running", "paused", "cancelled", "superseded"},
+    "paused": {"queued", "cancelled", "superseded"},
+    "running": {"succeeded", "failed", "superseded", "cancelled", UNKNOWN},
+    UNKNOWN: {"failed", "superseded", "cancelled"},
 }
 
 
@@ -49,7 +50,10 @@ def command(db, pid, path, body, token, confirmation=""):
         require(not p["evidence_refs"] and not p["rerun_nonce"])
         require(
             p["action"] in ("pause", "resume", "cancel")
-            and j["record"]["status"] in ("queued", "paused"),
+            and (
+                j["record"]["status"] in ("queued", "paused")
+                or (p["action"] == "cancel" and j["record"]["status"] == UNKNOWN)
+            ),
             "transition",
             409,
         )
@@ -184,13 +188,25 @@ def tick(store):
             sha256=out["sha256"],
             bytes=out["bytes"],
             mime=out["mime"],
+            width_px=out["width_px"],
+            height_px=out["height_px"],
+        )
+        db.execute(
+            "INSERT OR REPLACE INTO receipts VALUES(?,?,?,?,?)",
+            (
+                "local",
+                f"scenes/{pid}/uploads",
+                out["sha256"],
+                sha(out["data"]),
+                encode(artifact),
+            ),
         )
         scene = dict(
             style=j["style_ref"],
             title="合成测试 · " + j["brief"][:24],
             prompt=j["positive"],
             negative_prompt=j["negative"],
-            image=artifact,
+            image={k: artifact[k] for k in ("role", "relative_path", "sha256", "bytes", "mime")},
             width_px=out["width_px"],
             height_px=out["height_px"],
             provenance=dict(

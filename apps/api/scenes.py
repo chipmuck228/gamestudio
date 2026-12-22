@@ -1,10 +1,10 @@
 import json
 from fastapi import Header, Request, Response
 from packages.domain import scenes
-from packages.domain.images import sniff
+from packages.domain.images import MAX_BYTES, verify as verify_image
 from packages.domain.styles import snapshot as style_snapshot
 from packages.pipeline import scene_jobs
-from packages.pipeline.core import encode, sha, require, Fault
+from packages.pipeline.core import encode, sha, require, validate, Fault
 from packages.providers import scene as provider
 from .service import get
 
@@ -21,6 +21,15 @@ def verify_artifact(store, pid, a):
     return data
 
 
+def registered_artifact(db, pid, sha256):
+    row = db.execute(
+        "SELECT result FROM receipts WHERE scope=? AND json_extract(result,'$.sha256')=? ORDER BY rowid DESC LIMIT 1",
+        (f"scenes/{pid}/uploads", sha256),
+    ).fetchone()
+    require(row, "unregistered", 404)
+    return json.loads(row[0])
+
+
 def attach(app, store):
     base = "/api/v1/projects/{pid}/scenes"
 
@@ -32,10 +41,33 @@ def attach(app, store):
             style = style_snapshot(db, pid)
             state["style"] = style
             for item in state["history"]:
-                item["valid"] = scenes.valid(db, pid, item["ref"])
+                if item["ref"]["kind"] != "scene_reference":
+                    item["valid"] = True
+                    item["invalid_reason"] = None
+                    continue
+                style_ok = scenes.valid(db, pid, item["ref"])
+                image_ok = True
+                try:
+                    verify_artifact(store, pid, item["record"]["payload"]["image"])
+                except Fault:
+                    image_ok = False
+                item["valid"] = style_ok and image_ok
+                item["invalid_reason"] = None if item["valid"] else (
+                    "image" if style_ok else "style"
+                )
             state["current_valid"] = bool(
                 state["current"] and scenes.valid(db, pid, state["current"])
             )
+            if state["current"]:
+                try:
+                    scene_payload = next(
+                        x["record"]["payload"]
+                        for x in state["history"]
+                        if x["ref"] == state["current"]
+                    )
+                    verify_artifact(store, pid, scene_payload["image"])
+                except Fault:
+                    state["current_valid"] = False
             return dict(
                 state,
                 jobs=[
@@ -58,20 +90,17 @@ def attach(app, store):
     def artifact(pid: str, sha256: str, request: Request):
         with store.transaction() as db:
             get(db, request.state.actor, pid)
-            s = scenes.snapshot(db, pid)
-            for item in s["history"]:
-                if item["record"].get("payload", {}).get("image", {}).get("sha256") == sha256:
-                    a = item["record"]["payload"]["image"]
-                    data = verify_artifact(store, pid, a)
-                    return Response(
-                        data,
-                        media_type=a["mime"],
-                        headers={
-                            "X-Content-Type-Options": "nosniff",
-                            "Cache-Control": "no-store",
-                            "ETag": '"' + sha256 + '"',
-                        },
-                    )
+            a = registered_artifact(db, pid, sha256)
+            data = verify_artifact(store, pid, a)
+            return Response(
+                data,
+                media_type=a["mime"],
+                headers={
+                    "X-Content-Type-Options": "nosniff",
+                    "Cache-Control": "no-store",
+                    "ETag": '"' + sha256 + '"',
+                },
+            )
         raise Fault(404, "missing")
 
     @app.post(base + "/upload")
@@ -81,24 +110,29 @@ def attach(app, store):
         token: str = Header(alias="Idempotency-Key", pattern=r"^[A-Za-z0-9_.-]{1,128}$"),
         mime: str = Header(alias="X-Artifact-Mime"),
     ):
-        if request.headers.get("content-length", "0").isdigit():
-            if int(request.headers["content-length"]) > 12 * 1024 * 1024:
+        chunks = []
+        total = 0
+        async for chunk in request.stream():
+            total += len(chunk)
+            if total > MAX_BYTES:
                 raise Fault(413, "too_large")
-        data = await request.body()
+            chunks.append(chunk)
+        data = b"".join(chunks)
         with store.transaction(True) as db:
             actor = request.state.actor
             get(db, actor, pid, True)
             key = (actor, "scenes/" + pid + "/uploads", token)
+            request_digest = sha(data + b"\x00" + mime.encode())
             hit = db.execute(
                 "SELECT request,result FROM receipts WHERE actor=? AND scope=? AND token=?",
                 key,
             ).fetchone()
             digest = sha(data)
             if hit:
-                require(hit[0] == digest, "key_conflict", 409)
+                require(hit[0] == request_digest, "key_conflict", 409)
                 return json.loads(hit[1])
             try:
-                width, height = sniff(data, mime)
+                mime, width, height = verify_image(data, mime)
             except ValueError as e:
                 raise Fault(422, "image_" + str(e))
             ext = { "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp" }[mime]
@@ -119,7 +153,7 @@ def attach(app, store):
             )
             db.execute(
                 "INSERT INTO receipts VALUES(?,?,?,?,?)",
-                (*key, digest, encode(artifact)),
+                (*key, request_digest, encode(artifact)),
             )
             return artifact
 
@@ -149,15 +183,26 @@ def attach(app, store):
             elif path == "action":
                 result = scene_jobs.command(db, pid, "action", body, token, confirmation)
             else:
+                if path in ("records", "reviews"):
+                    validate(body, "api-commands")
                 if path == "records":
-                    verify_artifact(store, pid, body["payload"]["payload"]["image"])
-                elif path in ("reviews", "select"):
+                    client_art = body["payload"]["payload"]["image"]
+                    reg = registered_artifact(db, pid, client_art.get("sha256"))
+                    require(
+                        {k: client_art.get(k) for k in ("role", "relative_path", "sha256", "bytes", "mime")}
+                        == {k: reg.get(k) for k in ("role", "relative_path", "sha256", "bytes", "mime")},
+                        "forged_image",
+                        409,
+                    )
+                    verify_artifact(store, pid, reg)
+                elif path == "select" or (path == "reviews" and body["payload"]["decision"] == "approve"):
                     target = body["payload"]["target_ref"]
                     s = scenes.snapshot(db, pid)
                     scene_payload = next(
                         x["record"]["payload"] for x in s["history"] if x["ref"] == target
                     )
-                    verify_artifact(store, pid, scene_payload["image"])
+                    reg = registered_artifact(db, pid, scene_payload["image"]["sha256"])
+                    verify_artifact(store, pid, reg)
                 scenes.mutate(db, pid, actor, path, body, confirmation)
                 state = scenes.snapshot(db, pid)
                 result = dict(row_version=state["version"])

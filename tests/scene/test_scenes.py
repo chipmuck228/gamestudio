@@ -1,6 +1,8 @@
 import sys
 import uuid
 import hashlib
+from io import BytesIO
+from PIL import Image
 
 sys.path.insert(0, "tests/local")
 import test_api
@@ -175,6 +177,24 @@ class Scenes(test_api.unittest.TestCase):
         self.assertEqual(self.upload(b"RIFF\x00\x00\x00\x00WEBP", "image/webp").status_code, 422)
         self.assertEqual(self.upload(provider.png(320, 180), "image/gif").status_code, 422)
 
+    def test_real_formats(self):
+        def encode(img, fmt):
+            buf = BytesIO()
+            img.save(buf, format=fmt)
+            return buf.getvalue()
+
+        png = encode(Image.new("RGB", (64, 48), (220, 80, 90)), "PNG")
+        jpeg = encode(Image.new("RGB", (64, 48), (20, 80, 200)), "JPEG")
+        webp = encode(Image.new("RGB", (64, 48), (30, 160, 90)), "WEBP")
+        self.assertEqual(self.upload(png, "image/png").json()["width_px"], 64)
+        self.assertEqual(self.upload(jpeg, "image/jpeg").json()["height_px"], 48)
+        self.assertEqual(self.upload(webp, "image/webp").json()["mime"], "image/webp")
+        # fake MIME and truncation
+        self.assertEqual(self.upload(png, "image/jpeg").status_code, 422)
+        self.assertEqual(self.upload(png[: len(png) // 2], "image/png").status_code, 422)
+        self.assertEqual(self.upload(jpeg[: len(jpeg) // 2], "image/jpeg").status_code, 422)
+        self.assertEqual(self.upload(webp[: len(webp) // 2], "image/webp").status_code, 422)
+
     def test_artifact_integrity_and_isolation(self):
         t = self.approve_style()
         data = provider.png(320, 180)
@@ -205,5 +225,5 @@ class Scenes(test_api.unittest.TestCase):
             "records",
             "new_revision",
             dict(kind="scene_reference", entity_id=None, base_ref=None, input_refs=[], expected_row_version=0, payload=payload),
-            status=422,
+            status=409,
         )

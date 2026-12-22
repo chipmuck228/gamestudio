@@ -61,6 +61,9 @@ try {
   await p.getByLabel("正向提示词").fill("暖色街道，正交镜头");
   await p.locator('input[type="file"]').setInputFiles("tests/scene/fixture.png");
   await p.locator(".scene-image img").waitFor();
+  assert.ok(
+    (await p.locator(".scene-image img").evaluate((img) => img.naturalWidth)) > 0,
+  );
   await click("保存为新修订");
   await chip("街角清晨").first().waitFor();
   await chip("街角清晨").last().click();
@@ -75,6 +78,29 @@ try {
   await chip("街角清晨").locator(".tag", { hasText: "当前生效" }).waitFor();
   assert.deepEqual(errors, []);
   console.log("manual scene upload approve select restart OK");
+  if (process.env.SCENE_TEST === "1") {
+    await p.getByLabel("场景创作简报").fill("黄昏街道");
+    await click("生成候选图");
+    await chip("合成测试 · 黄昏街道").first().waitFor();
+    await chip("合成测试 · 黄昏街道").last().click();
+    await p.waitForFunction(() => {
+      const img = document.querySelector(".scene-image img");
+      return !!img && img.complete && img.naturalWidth > 0;
+    });
+    await p.locator(".review-box input").fill("确认合成场景");
+    await click("批准此版本");
+    await click("选用为项目场景");
+    await chip("合成测试 · 黄昏街道")
+      .locator(".tag", { hasText: "当前生效" })
+      .waitFor();
+    await p.reload();
+    await title("Scene Test");
+    await click("场景参考图");
+    await chip("合成测试 · 黄昏街道")
+      .locator(".tag", { hasText: "当前生效" })
+      .waitFor();
+    console.log("synthetic scene generate auto-refresh approve select restart OK");
+  }
 } finally {
   await browser.close();
   script("stop");

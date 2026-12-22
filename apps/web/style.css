@@ -511,6 +511,10 @@ form button {
   border-radius: 8px;
   padding: 10px 12px;
 }
+.next-stage.invalid {
+  color: #ff9c91;
+  border-color: #6b3030;
+}
 .jobs-panel {
   border: 1px solid #32363b;
   border-radius: 10px;

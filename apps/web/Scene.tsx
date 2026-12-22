@@ -76,6 +76,15 @@ export function Scene({
     load().catch((e) => error(e.message));
   }, []);
   useEffect(() => {
+    if (
+      busy ||
+      !s?.jobs?.some((j: any) => ["queued", "running"].includes(j.record.status))
+    )
+      return;
+    const timer = setTimeout(() => load().catch(() => {}), 1200);
+    return () => clearTimeout(timer);
+  }, [s, busy]);
+  useEffect(() => {
     onDirty?.(dirty());
   }, [d, ref, s]);
   useEffect(() => {
@@ -161,6 +170,9 @@ export function Scene({
   const old = current && head?.revision_id !== current?.revision_id;
   const approved =
     current && !old && s.reviews[current.entity_id]?.decision === "approve";
+  const currentItem = current
+    ? s.history.find((x: any) => x.ref.revision_id === current.revision_id)
+    : null;
   const decisionOf = (x: any) => {
     let decision = "";
     for (const h of s.history)
@@ -172,6 +184,7 @@ export function Scene({
     return decision;
   };
   const statusOf = (x: any) => {
+    if (x?.valid === false) return x.invalid_reason === "image" ? "图片失效" : "风格失效";
     if (!x?.ref) return "草稿";
     if (x.ref.revision_id === s.current?.revision_id) return "当前生效";
     const dec = decisionOf(x);
@@ -261,8 +274,8 @@ export function Scene({
               <>
                 <div className="editor-head">
                   <h2>{d.title || "未命名场景"}</h2>
-                  <span className={"tag " + (current ? statusOf(current) : "草稿")}>
-                    {current ? statusOf(current) : "新草稿"}
+                  <span className={"tag " + (current ? statusOf(currentItem) : "草稿")}>
+                    {current ? statusOf(currentItem) : "新草稿"}
                   </span>
                 </div>
                 <fieldset disabled={busy || !!old}>
@@ -374,9 +387,15 @@ export function Scene({
                   </div>
                 )}
                 {current && current.revision_id === s.current?.revision_id && (
-                  <p className="next-stage">
-                    场景已选用。下一阶段「资产提取」尚未开放。
-                  </p>
+                  s.current_valid ? (
+                    <p className="next-stage">
+                      场景已选用。下一阶段「资产提取」尚未开放。
+                    </p>
+                  ) : (
+                    <p className="next-stage invalid">
+                      当前场景依赖或图片已失效，不能进入下一阶段。
+                    </p>
+                  )
                 )}
               </>
             ) : (
