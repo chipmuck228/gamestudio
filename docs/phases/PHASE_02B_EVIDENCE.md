@@ -19,10 +19,22 @@
 
 ## 尚未完成
 
-- 02B.2 Synthetic 场景生成任务的浏览器闭环与依赖变更（样式撤销导致场景失效）的 Chromium 覆盖尚未完成；离线单元测试待补。
-- 02B.4 依赖失效矩阵、图片提交中断恢复、来源/权利门禁的完整自动化仍在进行。
+- Synthetic 场景生成的完整浏览器闭环（生成任务→候选图→比较→人工批准→人工选定）尚未跑通 Chromium；后端 `scene_jobs` 单元闭环已通过。
+- 图片写入/数据库提交的中断注入与重复提交恢复的独立子进程测试尚未补齐。
+- 真实收费图像生成仍关闭，记录为后续独立接入项。
 
 ## SHA
 
-- 受测代码 SHA：`3287ebfb673178126cb9142bfbc12cd4489c33c9`
+- 受测代码 SHA：`f5ac6f88bf635954ad41f14d5cbc9042821cf1b5`
 - 最终 SHA：本证据提交（仅更新本文件）
+
+## 02B.4 独立审核问题修复
+
+- 图片资产边界：PNG 结构解析 + IDAT 解压长度校验、JPEG EOI、WebP RIFF 长度校验；上传前 Content-Length 限制；保存/批准/选定前校验文件存在、SHA-256、字节数与项目路径前缀。截断 24B PNG、不存在文件、跨项目路径、哈希不一致均转 4xx（`tests/scene/test_scenes.py`）。
+- 场景有效性：`scenes.valid` 统一判定（选定修订 + 人工批准 + 当前已批准风格 + 图片完整）；`/scenes/current` 只返回有效 Ref；页面历史带 `valid`/`current_valid`。
+- Synthetic 闭环：`scene_jobs.tick` 使用 `scenes.save` 返回的新 Ref 写 `output_refs`，不再引用旧快照；保存失败按 style/stale 转 superseded；审计记录修正为 old→new。`tests/scene/test_scene_jobs.py` 覆盖首次与再次生成、output_refs 正确、不自动批准/选定。
+
+### 全量回归
+
+- contract 8 OK、local 8 OK、style 30 OK、scene 6 OK、pilot 20 OK；TypeScript/Vite 通过。
+- Chromium 01A、02A 手工、01B Pilot、02B 手工场景闭环全通过；audit、gates、recovery、intent_faults 退出 0。
