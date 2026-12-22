@@ -100,7 +100,7 @@ try {
   ]) {
     await click(name);
     await title(name);
-    await title("此阶段尚未开放");
+    await title("P05 · 红色自动售货机");
   }
   await click("环境与设置");
   await p.locator(".row").nth(5).waitFor();

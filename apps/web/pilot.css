@@ -1,0 +1,52 @@
+.pilot fieldset {
+  padding: 0;
+  min-width: 0;
+  border: none;
+}
+.pilot summary {
+  cursor: pointer;
+  padding: 12px 0;
+  border-bottom: 1px solid #34383e;
+}
+.pilot pre,
+.pilot textarea {
+  background: #1b1e21;
+  color: #c9d3df;
+  padding: 14px;
+  width: 100%;
+  overflow: auto;
+  max-height: 290px;
+  font: 13px/1.6 monospace;
+}
+.pilot textarea {
+  height: 270px;
+}
+.pilot .studio {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) 1fr;
+  gap: 14px;
+  align-items: center;
+}
+.pilot img {
+  width: 100%;
+  border-radius: 6px;
+}
+.pilot .street {
+  width: 180px;
+}
+.pilot button,
+.pilot label {
+  margin: 12px 0;
+}
+.pilot input[type="checkbox"] {
+  width: auto;
+}
+.pilot label {
+  display: block;
+}
+
+.pilot .views {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}

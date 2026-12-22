@@ -221,5 +221,7 @@ def build(store, port, coordinator=None):
         )
         return Response(status_code=204)
 
+    from .pilot import attach
+    attach(app,store)
     app.mount("/", StaticFiles(directory="apps/web/dist", html=True))
     return app

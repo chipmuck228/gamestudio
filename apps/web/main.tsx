@@ -1,3 +1,4 @@
+import { Pilot } from "./Pilot";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -426,7 +427,7 @@ function App() {
                         ? "读写失败"
                         : blockers.includes("migration")
                           ? "迁移未完成"
-                          : "可读写 · 迁移版本 1"}
+                          : "可读写 · 迁移版本 2"}
                     </em>
                   </div>
                   <div className="row">
@@ -466,15 +467,20 @@ function App() {
                     current?.row_version
                   : "生产流程   /   0" + view + "  ·  07"}
               </p>
-              <section>
-                <Boxes />
-                <h2>{view === 0 ? "资产工作区" : "此阶段尚未开放"}</h2>
-                <p>
-                  {view === 0
-                    ? "暂无资产，模型预览将在后续阶段开放。"
-                    : "当前版本支持项目管理与环境检测。"}
-                </p>
-              </section>
+              {view > 0 && current ? (
+                <Pilot
+                  key={current.project_id}
+                  pid={current.project_id}
+                  csrf={csrf}
+                  stage={view}
+                />
+              ) : (
+                <section>
+                  <Boxes />
+                  <h2>资产工作区</h2>
+                  <p>选择左侧生产阶段进入 P05 工作台。</p>
+                </section>
+              )}
               {view === 0 && (
                 <div className="row">
                   项目 ID<em>{current?.project_id}</em>
