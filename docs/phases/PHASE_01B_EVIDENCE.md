@@ -108,3 +108,49 @@ scripts/status.sh
 5. 仅在实际查看并接受后批准模型。准备候选、核对 manifest 摘要、独立审核发布。点击正式发布后，在资产库核对版本；scripts/stop.sh 后重新启动配对验证。结束执行 scripts/stop.sh。
 
 本期只适合可信本机单用户试点。共享工作台按七阶段标示当前环节，编辑器为结构化 JSON；无独立多视图上传界面。无贴图、圆柱或复杂动画支持。受控副本仍由 Blender 解析，disable-autoexec、磁盘轮询和超时不能替代系统沙箱，无独立 CPU/内存硬限额，勿提交不可信 .blend。Godot 缺失或失败时阻断审批；没有发布导出或修复 UI。需要人工复核 UI、视觉质量、权利与真实审核身份。下一步先独立评审和 Mac 验收，后续能力另行授权。DSL 保持 Candidate。
+
+## Phase 01B.1 · PR #4 可靠性复审
+
+审核基线 `57706d6142aabe6ec6a2dc0f1f7a2d71e41099d6`，实际受测实现 `2707f4bcbe27bf588a9fa29972477720d5f7f84d`。随后只追加证据。上文数据为首轮，冲突处以下文为准。未改 0.1 Schema、DSL、UI 或数据库结构。未使用 18766 / 19879 服务及其数据。
+
+### 五项根因与修正
+
+1. **Worker 启动登记**。原 Popen 到首次心跳之间可以产生无登记的运行工具。jobs.claim 在事务中保存 claimed、attempt_id 和 fence。worker.execute 每次启动前通过 coordinator.pulses 提交 starting 和独立启动 token。新会话子进程先用隔离 Python 等待匿名管道，只有 PGID、attempt、fence 和 registered 状态落库后，唯一写端才发送许可字节；此前父进程死亡只产生 EOF，不能 exec 工具。注册之后用同一 PID exec，维持租约。恢复先扫描所有项目，检查启动状态及身份，旧组存在、权限不足、旧数据缺身份或登记不一致都停止派发。只向持有 Popen 且尚未回收的直接子进程组发送取消信号。重启后只做组存在性探测，不向历史 PID 发送终止信号。PID 复用按不确定处理，可能延迟恢复。旧版无启动证据的活动任务须人工核对，不能仅清空 PID 或删除文件强行恢复。
+2. **发布恢复**。原普通异常路径会将 PREPARED 对应 job 置为 failed。现在 prepare_intent 核验有效租约并固定 job key、attempt、fence、candidate、approval 和摘要。提交之后由 release.recover 持单协调器写事务接管，不再依赖旧执行租约。普通异常或事务提交失败保留 PREPARED。只有 staging 存在时复核并独占 rename；只有正式目录存在时重新同步父目录、验包并登记；两者同时存在或均缺失、身份不一致、批准撤回、输入过期或内容损坏时 QUARANTINE。发布记录、索引、任务终态和 COMMITTED 回执同事务提交。版本从候选、intent 和目录保留情况分配。无原始 fence / job key 的旧 PREPARED 不猜测身份，不自动上架。原文件保留供人工审计。
+3. **Attempt 上限**。原恢复与失败逻辑硬编码 2，暂停重领没有统一预算。max_attempts 是同一 Job 的总认领次数，包含第一次、已启动后暂停、失败、失租及自动重试。排队时暂停不消耗次数。运行中暂停须尚有下次额度，最后一次只能继续或取消。恢复回到 queued，claim 再次检查预算；旧数据若已耗尽则拒绝继续。状态转移白名单拒绝复活终态。人工重跑需新 nonce 和新 job_id，同请求回放仍去重。
+4. **QA**。原报告复用了同一段总体统计。workers/blender/build.py 记录源网格与回读的最小面积、变换行列式、控制区位置、材质集和组件。check.gd 实测 AABB 及碰撞中心和尺寸。packages/pipeline/qa.py 分别计算 FILE_SET、COMPONENTS、GEOMETRY、DIMENSIONS、ORIGIN、TRANSFORM、MATERIAL_UV、GLB_ROUNDTRIP、GODOT_SMOKE、COLLISION。每项附 observed、expected、result、severity 和文件引用。纯色材质槽与无外部依赖仍是阻断检查，未使用贴图时单独 UV 为 not_applicable，规格声明 lod_required=false 时 LOD 为 not_applicable。core.qa 要求必需项全部有阻断级通过证据。无法生成可解析输出时任务失败，不捏造逐项报告。
+5. **历史与正式版本**。artifacts/{sha256}/content 是授权范围内的历史工作字节，可用于回看。catalog / publications 按正式回执、marker、manifest 和正式目录逐文件验包，任何缺失或损坏都 degraded。未登记目录不可见。禁止以 Blob 自动补齐或冒充正式版。未来正式导出必须重新鉴权、锁定项目和版本、核对 COMMITTED 登记与候选及审批、检查来源权利与撤销策略、校验正式目录无链接或额外文件、逐文件验大小及摘要，并验证实际导出字节；任一失败停止导出。当前没有正式导出接口。
+
+### 故障注入和回归结果
+
+|执行项|实测证据|
+|---|---|
+|tests/pilot/test_process.py|7/7。子进程中断协调器，分别覆盖 Popen 前、Popen 后未登记、登记后未许可、已运行、取消中断、未知身份、真实 Blender 后台实例。重开 Store 后强制过期租约，活进程组阻止派发，旧进程结束后新 fence=2，取消保持 cancelled。真实 Blender 写出独立 old.blend 验证旧执行确实完成。|
+|test_chain、test_policy|连续排队暂停恢复后仍为零次，运行暂停再恢复消耗第二次，最后一次暂停被拒，终态不再认领，新 nonce 建新 Job。保留旧失租、迟到、权限与路径测试。|
+|test_measurements.py|实际 Blender 生成及回读宽度约 0.95 m，隔离规格故意设为 1.05 m；技术报告仅 DIMENSIONS 失败。人工批准入口及准备候选均被阻断。|
+|tests/pilot/recovery.py|原 os._exit(73) 四个场景全部保留并通过。rename 前后恢复两次仍仅一个版本，篡改与撤回进入隔离，正式 GLB 缺失为 degraded。|
+|tests/pilot/intent_faults.py|6 个分支全部通过。PREPARED、marker、rename 后 RuntimeError，以及延迟外键约束引发 SQLite COMMIT IntegrityError。四例均确认无上架、仍 PREPARED，再令租约过期、恢复再次抛错、连续两次恢复，仅一个发布记录。改写正式 GLB 后仍可读历史 Blob，正式包连续两次 degraded。另测错误 fence、上游批准失效均隔离。|
+|构建与总回归|TypeScript / Vite 退出 0，主包大小警告仍在。契约 8/8、本地 8/8、Pilot 20/20，共 36 通过，0 失败，0 跳过。两套 Chromium、audit、gates、recovery、intent_faults 分别退出 0。|
+
+本次 Chromium Pilot 测试根为临时目录 `/private/var/folders/nl/smdzxlv55y35040tbf0y4ntm0000gn/T/studio-MBlGlS`。隔离工作副本 r_98bf7a69d05d444b9609adeba96c86c3，发布目录 projects/prj_e91828a0b4ea4db8940ea2102f685590/releases/P05/v0001。核对 25 条记录、24 项清单文件。GLB 157692 字节，SHA-256 `c82950824e6d97d9b92ef68b3b226ca96b3e6848b98e61810dd66bce82ef1c38`。Blender 4.5.1 LTS 实际构建和 clean import，Godot 4.6.2 两个独立工程导入，1224 三角面，碰撞尺寸 XYZ 约 0.95 × 1.85 × 0.75 m，中心 (0,0.925,0)，右前侧检查通过。全部审批为隔离测试身份。
+
+### Mac 复测与人工验收
+
+在独立检出和临时根使用上文工具版本，已有依赖时执行下列命令。ROOT 取 pilot-smoke 首行实际输出，仅使用已停止的隔离测试目录。
+
+```sh
+export PYTHONPATH=. GODOT_PATH="$HOME/Downloads/Godot.app/Contents/MacOS/Godot"
+export CHROME_BIN="$(echo ~/Library/Caches/ms-playwright/chromium_headless_shell-1243/*/chrome-headless-shell)"
+npm --prefix apps/web run build
+.venv/bin/python -B -m unittest discover -s tests/contract
+.venv/bin/python -B -m unittest discover -s tests/local
+.venv/bin/python -B -m unittest discover -s tests/pilot -v
+SMOKE_PORT=19876 node apps/web/smoke.mjs
+SMOKE_PORT=19877 node apps/web/pilot-smoke.mjs
+PYTHONPATH=. .venv/bin/python tests/pilot/audit.py "$ROOT"
+PYTHONPATH=. .venv/bin/python tests/pilot/gates.py "$ROOT"
+PYTHONPATH=. .venv/bin/python tests/pilot/recovery.py "$ROOT-prepared"
+PYTHONPATH=. .venv/bin/python tests/pilot/intent_faults.py "$ROOT-prepared"
+```
+
+人工验收沿用上文操作，将端口改为闲置的 19880。运行中暂停一次、恢复并核对第二次 attempt 和关闭页面后任务状态；查看技术与 Godot 报告逐项数据。只在可丢弃的测试目录演练故障。确认审批、发布和重启后库状态。尚未强制内核实际复用特定 PID，测试用独立现有进程组及缺失登记模拟歧义；未测试主动逃离进程组的非受信工具、物理断电、磁盘损伤或真实用户授权。未增加通用纹理或导出功能。等待独立审核和 Mac 人工验收。
