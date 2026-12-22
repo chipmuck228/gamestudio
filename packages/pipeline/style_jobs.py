@@ -36,6 +36,9 @@ def write(db, j, status):
                 j["billing"] = "unknown"
                 j["hold"] = j.get("reserved", 0)
                 j["reserved"] = 0
+                j["recovery"] = (
+                    "receipt" if j.get("receipt_digest") else "external_invoice"
+                )
         elif status in ("cancelled", "superseded") and not r["attempts"]:
             j["billing"] = "not_sent"
             j["hold"] = 0
@@ -92,6 +95,28 @@ def attention(items):
     )
 
 
+def gate(db, j):
+    require(j.get("rates"), "intent")
+    require(policy() == j["rates"], "blocked")
+    existing = jobs(db, j["record"]["project_id"])
+    require(not blocking(existing), "budget_breach", 409)
+    require(
+        j["param_digest"] == sha(encode(params(j["model"], j["prompt"]))),
+        "intent",
+    )
+    require(quote(j["rates"], j["prompt"])[1] == j["reserved"], "intent")
+    occupied = sum(
+        x.get("reserved", 0) + (x.get("hold") or 0) + (x.get("estimated_cost") or 0)
+        for x in existing
+        if x.get("rates")
+    )
+    require(
+        j["reserved"] <= j["rates"]["single"]
+        and occupied <= j["rates"]["project"],
+        "budget",
+    )
+
+
 def command(db, pid, path, body, token, confirmation=""):
     validate(body, "api-commands")
     p = body["payload"]
@@ -113,8 +138,9 @@ def command(db, pid, path, body, token, confirmation=""):
             return settle(db, j)
         if p["action"] == "acknowledge":
             require(j["record"]["status"] == BREACH, "breach", 409)
+            j["record"]["row_version"] += 1
+            j["record"]["updated_at"] = now()
             j["billing"] = "breach_acknowledged"
-            j["audit"].append([now(), "local", "acknowledge"])
             db.execute(
                 "UPDATE style_jobs SET body=? WHERE id=?",
                 (encode(j), j["record"]["job_id"]),
@@ -221,11 +247,14 @@ def claim(db):
             if not enabled() or (j.get("rates") != policy()):
                 continue
             if j.get("rates"):
-                if risk(jobs(db,r["project_id"]))!=j["risk_ack"]:
-                    write(db,j,"cancelled")
+                try:
+                    gate(db, j)
+                except Fault:
+                    write(db, j, "cancelled")
                     continue
-                require(j["param_digest"]==sha(encode(params(j["model"],j["prompt"]))) and
-                        quote(j["rates"],j["prompt"])[1]==j["reserved"],"intent")
+                if risk(jobs(db, r["project_id"])) != j["risk_ack"]:
+                    write(db, j, "cancelled")
+                    continue
             if not valid(db, r):
                 write(db, j, "superseded")
                 continue
@@ -358,8 +387,12 @@ def commit_output(db, job):
     except Fault:
         j = read_job(db, job["record"]["job_id"])
         if j["record"]["status"] in ("running", UNKNOWN):
+            if j.get("rates") and not j.get("settled"):
+                return
             j["record"]["error_code"] = "expired_attempt"
             write(db, j, "failed")
+        return
+    if j.get("rates") and not j.get("settled"):
         return
     r = j["record"]
     if j.get("stale") or not valid(db, r):
@@ -407,13 +440,25 @@ def tick(store, provider=None):
     if not job:
         return
     a = job["record"]["attempts"][-1]
+    if job.get("rates"):
+        try:
+            with store.transaction() as db:
+                gate(db, read_job(db, job["record"]["job_id"]))
+        except Fault as e:
+            with store.transaction(True) as db:
+                j = guarded(db, job)
+                j["record"]["attempts"][-1]["error_code"] = e.code
+                j["billing"] = "not_sent"
+                j["hold"] = 0
+                write(db, j, "cancelled")
+            return
+        provider = provider or OpenAI(job["model"])
+    else:
+        provider = provider or Synthetic()
     try:
-        if job.get("rates"):
-            require(policy()==job["rates"],"blocked")
-            provider=provider or OpenAI(job["model"])
-        else:
-            provider=provider or Synthetic()
-        receipt=provider.generate(job["prompt"],job.get("client_id") or a["provider_request_id"])
+        receipt = provider.generate(
+            job["prompt"], job.get("client_id") or a["provider_request_id"]
+        )
     except Fault as e:
         with store.transaction(True) as db:
             j = guarded(db, job)

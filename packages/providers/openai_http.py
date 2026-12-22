@@ -222,7 +222,7 @@ class OpenAI:
             and isinstance(content, str)
         )
         return dict(
-            content=content if ok else (content if isinstance(content, str) else None),
+            content=content if ok else None,
             request_id=request_id,
             trace=data["trace"],
             completion=data["id"],

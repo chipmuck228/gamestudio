@@ -464,6 +464,178 @@ class Paid(unittest.TestCase):
             self.assertEqual(j["hold"], j["maximum"])
             self.assertIsNone(j["estimated_cost"])
 
+    def test_claim_blocked_by_breach(self):
+        store = self.store("gate")
+        os.environ["STYLE_PRICING"] = json.dumps(dict(self.rates, project=50000000))
+        submit(store, "A")
+        submit(store, "B")
+        with store.transaction(True) as db:
+            a = q.claim(db)
+            b_id = next(
+                j["record"]["job_id"]
+                for j in q.jobs(db)
+                if j["record"]["job_id"] != a["record"]["job_id"]
+            )
+        with store.transaction(True) as db:
+            j = q.read_job(db, a["record"]["job_id"])
+            client = j["client_id"]
+            j["maximum"] = 11508000
+            j["reserved"] = 11508000
+            j["estimated_input"] = 1000
+            db.execute(
+                "UPDATE style_jobs SET body=? WHERE id=?",
+                (q.encode(j), j["record"]["job_id"]),
+            )
+        rec = make_receipt(
+            request_id=client,
+            usage=dict(input=101200, cached=0, output=0),
+        )
+        with store.transaction(True) as db:
+            q.record_receipt(db, a, rec)
+            q.settle_receipt(db, a)
+        sent = []
+
+        def send(path, body, rid, *, timeout, max_bytes):
+            sent.append(rid)
+            return provider_response()
+
+        q.tick(store, api.OpenAI(api.MODEL, send))
+        self.assertEqual(sent, [])
+        with store.transaction() as db:
+            b = q.read_job(db, b_id)
+            self.assertEqual(b["record"]["status"], "cancelled")
+            self.assertEqual(b["billing"], "not_sent")
+            self.assertEqual(b["reserved"], 0)
+        # Acknowledge the breach, then a new request must still re-check the
+        # actual remaining budget and cannot bypass it.
+        with store.transaction(True) as db:
+            a = q.read_job(db, a["record"]["job_id"])
+            action = dict(
+                command="job_action",
+                payload=dict(
+                    job_id=a["record"]["job_id"],
+                    action="acknowledge",
+                    reason="human checked",
+                    expected_row_version=a["record"]["row_version"],
+                    rerun_nonce=None,
+                    evidence_refs=[],
+                ),
+            )
+            q.command(db, PID, "action", action, "ack")
+        with self.assertRaises(q.Fault) as err:
+            submit(store, "C")
+        self.assertEqual(err.exception.code, "budget")
+
+    def test_invalid_usage_stays_unknown(self):
+        usages = [
+            dict(input="bad", cached=0, output=0),
+            dict(input=0, cached=0, output=10),
+            dict(input=10, cached=20, output=0),
+            dict(input=10, cached=0, output=-1),
+            dict(input=10, cached=0, output=999999),
+        ]
+        for i, usage in enumerate(usages):
+            with self.subTest(usage=usage):
+                store = self.store("bad-usage" + str(i))
+                submit(store)
+                with store.transaction(True) as db:
+                    claimed = q.claim(db)
+                with store.transaction(True) as db:
+                    client = q.read_job(db, claimed["record"]["job_id"])["client_id"]
+                rec = make_receipt(request_id=client, usage=usage)
+                with store.transaction(True) as db:
+                    q.record_receipt(db, claimed, rec)
+                    q.settle_receipt(db, claimed)
+                    q.commit_output(db, claimed)
+                    j = q.read_job(db, claimed["record"]["job_id"])
+                    self.assertEqual(j["record"]["status"], q.UNKNOWN)
+                    self.assertEqual(j["record"]["error_code"], "invalid_usage")
+                    self.assertEqual(j["billing"], "unknown")
+                    self.assertGreater(j["hold"], 0)
+                    self.assertEqual(j["recovery"], "receipt")
+                    self.assertFalse(q.snapshot(db, PID)["history"])
+
+    def test_refusal_and_truncation_no_draft(self):
+        variants = [
+            dict(refusal="blocked by policy"),
+            dict(finish_reason="length"),
+            dict(finish_reason="content_filter"),
+            dict(role="user"),
+        ]
+        for i, variant in enumerate(variants):
+            with self.subTest(variant=variant):
+                store = self.store("refusal" + str(i))
+                submit(store)
+                data = provider_response()
+                data["choices"][0]["finish_reason"] = variant.get(
+                    "finish_reason", "stop"
+                )
+                if "refusal" in variant:
+                    data["choices"][0]["message"]["refusal"] = variant["refusal"]
+                if "role" in variant:
+                    data["choices"][0]["message"]["role"] = variant["role"]
+                with patch.object(api.http.client, "HTTPSConnection") as factory:
+                    res = factory.return_value.getresponse.return_value
+                    res.status = 200
+                    res.read.return_value = q.encode(data)
+                    res.getheader.return_value = "req_test"
+                    q.tick(store)
+                with store.transaction() as db:
+                    j = q.jobs(db)[0]
+                    self.assertEqual(j["record"]["status"], "failed")
+                    self.assertEqual(j["record"]["error_code"], "invalid_output")
+                    self.assertEqual(j["estimated_cost"], 961500)
+                    self.assertFalse(q.snapshot(db, PID)["history"])
+
+    def test_acknowledge_cas(self):
+        store = self.store("ack")
+        os.environ["STYLE_PRICING"] = json.dumps(dict(self.rates, project=50000000))
+        submit(store)
+        with store.transaction(True) as db:
+            claimed = q.claim(db)
+        with store.transaction(True) as db:
+            j = q.read_job(db, claimed["record"]["job_id"])
+            client = j["client_id"]
+            j["maximum"] = 11508000
+            j["reserved"] = 11508000
+            j["estimated_input"] = 1000
+            db.execute(
+                "UPDATE style_jobs SET body=? WHERE id=?",
+                (q.encode(j), j["record"]["job_id"]),
+            )
+        rec = make_receipt(
+            request_id=client,
+            usage=dict(input=101200, cached=0, output=0),
+        )
+        with store.transaction(True) as db:
+            q.record_receipt(db, claimed, rec)
+            q.settle_receipt(db, claimed)
+        with store.transaction(True) as db:
+            j = q.read_job(db, claimed["record"]["job_id"])
+            before = j["record"]["row_version"]
+            updated_before = j["record"]["updated_at"]
+            action = dict(
+                command="job_action",
+                payload=dict(
+                    job_id=j["record"]["job_id"],
+                    action="acknowledge",
+                    reason="human checked",
+                    expected_row_version=before,
+                    rerun_nonce=None,
+                    evidence_refs=[],
+                ),
+            )
+            q.command(db, PID, "action", action, "ack")
+            j = q.read_job(db, claimed["record"]["job_id"])
+            self.assertEqual(j["billing"], "breach_acknowledged")
+            self.assertEqual(j["record"]["row_version"], before + 1)
+            self.assertNotEqual(j["record"]["updated_at"], updated_before)
+            self.assertIn(
+                "human checked", [row[2] for row in j["audit"]]
+            )
+            with self.assertRaises(q.Fault):
+                q.command(db, PID, "action", action, "ack2")
+
 
 class PaidApi(test_api.unittest.TestCase):
     def setUp(self):
