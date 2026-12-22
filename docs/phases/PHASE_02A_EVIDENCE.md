@@ -152,3 +152,31 @@ for t in recovery intent_faults; do PYTHONPATH=. .venv/bin/python tests/pilot/$t
 - 输入 Token 估算用字节上界 + 512 余量，偏保守，不替代真实 Usage。
 - 费率 7 天过期，模型允许列表需操作者更新。
 - 未决操作放弃只清除本地记录，不撤销服务器账本。
+
+## 02A.UX.1 UI 回归修复与功能保全
+
+### 失败复现（基线 `4b8dde1`）
+
+- 全局 `aside` 选择器同时命中内部 style-list 的 `<aside>`，导致内部列表变成 fixed 覆盖层，遮挡全局导航；编辑区被压至 280px。
+- 已有风格后“＋ 新方向”进入新草稿（`ref=null`）时，审计行过滤访问 `ref.revision_id` 抛 `TypeError`，出现 pageerror。
+- UX 改版删除了任务管理面板与色板/预算增删、历史对比，Provider Gateway 管理能力缺失。
+
+### 修复
+
+- `apps/web/main.tsx`、`style.css`：全局侧栏改用 `.app-sidebar` 作用域；style-list 由 `<aside>` 改为 `<div>`，消除覆盖与压缩。
+- `apps/web/Style.tsx`：审计行按 `ref` 防护；`load(savedId)` 以 force 方式打开已保存修订，避免 dirty 切换确认误拦截；恢复 Provider Gateway 任务面板（状态/失败原因/pause/resume/cancel/reconcile/acknowledge/费用与审计），busy/pending 时显式禁用操作；恢复色板与分类预算增删、历史对比、修订来源/时间/摘要；状态区分草稿/历史/已批准/当前生效/拒绝/退回修改/撤销批准；未保存切换给出确认；选用后提示下一阶段未开放。
+- `apps/web/style-smoke.mjs`：新增 1280/1440/1920 视口导航可见性、第二手工风格、色板与预算增删、历史对比、状态标签、任务面板、无 pageerror 断言。
+
+### 修复后回归
+
+- contract 8 OK、local 8 OK、pilot 20 OK、style 29 OK；TypeScript/Vite 通过。
+- Chromium 01A 通过；02A 手工通过（第二风格创建、色板/预算增删、对比、审批状态）；02A synthetic 通过（全新项目完整创作闭环 + 任务面板 + 无 pageerror）；01B Pilot 通过。
+- audit、gates、recovery、intent_faults 退出 0。
+- 截图已更新：`overview.png`、`style-empty.png`、`style-manual.png`、`style-synthetic-proposal.png`、`style-synthetic.png`。
+
+- 实际受测代码 SHA：`ef0f33c5ee0e0e8aca2ab0269357f174fb5d411a`
+- 最终提交 SHA：本证据提交（仅更新本文件）
+
+### 剩余风险
+
+- 切换侧栏阶段（跨页面）时未保存的 Style 编辑暂未全局拦截，仅风格内部切换与浏览器刷新有确认/保留；跨页面前端未保存草稿仍可能丢失，后续可提升为全局路由守卫。
