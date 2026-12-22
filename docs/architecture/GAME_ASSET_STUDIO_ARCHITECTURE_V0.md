@@ -1,5 +1,8 @@
 # Game Asset Studio — 技术架构设计 V0.1
 
+> **V0.2 更新 / Web-first:** 必须同时阅读 `docs/architecture/WEB_DEPLOYMENT_ADDENDUM_V0_2.md`。该补充规范优先于 V0.1 中冲突的部署、UI 交付和阶段编号。Phase 00 仍仅设计；Phase 01A 交付真实本地 Web UI/API，Phase 01B 交付真实 Blender/GLB 审核闭环，Phase 07 云端部署，Phase 08 可选 Godot 场景组装。保留七阶段生产流程、人工审核、DSL Candidate 和不可变发布契约。
+
+
 **状态：** Proposed / 待人工评审（非实施结果）  
 **日期：** 2026-12-22 · **适用环境：** 本地 macOS、Blender、目标 Godot 4.x  
 **伴随文件：** `GAME_ASSET_STUDIO_PHASE_00_CODEX_SPEC.md`
