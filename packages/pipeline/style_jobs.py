@@ -1,4 +1,5 @@
 import json, time, threading
+from packages.providers.openai_http import OpenAI,policy,params,cost,quote
 from .core import require, encode, sha, uid, now, validate, Fault
 from packages.domain.styles import snapshot, save
 from packages.providers.style import Synthetic, enabled, prompt, parse
@@ -7,7 +8,7 @@ UNKNOWN = "unknown_outcome"
 LEGAL = {
     "queued": {"running", "paused", "cancelled", "superseded"},
     "paused": {"queued", "cancelled", "superseded"},
-    "running": {"succeeded", "failed", "superseded", UNKNOWN},
+    "running": {"succeeded", "failed", "superseded", "cancelled", UNKNOWN},
     UNKNOWN: {"failed", "succeeded", "superseded"},
 }
 
@@ -23,6 +24,18 @@ def write(db, j, status):
     old = r["status"]
     require(status in LEGAL.get(old, ()), "transition", 409)
     r.update(status=status, row_version=r["row_version"] + 1, updated_at=now())
+    if j.get("rates"):
+        j.setdefault("hold", 0)
+        if status == UNKNOWN:
+            j["billing"] = "unknown"
+            j["hold"] = j.get("reserved", 0)
+            j["reserved"] = 0
+        elif status in ("cancelled", "superseded") and not r["attempts"]:
+            j["billing"] = "not_sent"
+            j["hold"] = 0
+        elif status == "cancelled":
+            j["billing"] = "not_sent"
+            j["hold"] = 0
     if status in ("cancelled", "superseded", "failed", "succeeded"):
         j["reserved"] = 0
     if r["active_attempt_id"] and status != "running":
@@ -35,7 +48,11 @@ def write(db, j, status):
     db.execute("UPDATE style_jobs SET body=? WHERE id=?", (encode(j), r["job_id"]))
 
 
-def command(db, pid, path, body, token):
+def risk(items):
+    return sorted(j["record"]["job_id"] for j in items if j.get("rates") and j["record"]["status"]==UNKNOWN)
+
+
+def command(db, pid, path, body, token, confirmation=""):
     validate(body, "api-commands")
     p = body["payload"]
     existing = jobs(db, pid)
@@ -67,7 +84,7 @@ def command(db, pid, path, body, token):
         not p["source_artifacts"] and p["brief"].strip() and len(p["brief"]) <= 4000
     )
     require(
-        len(existing) < 20 and sum(x["reserved"] for x in existing) < 2, "budget", 409
+        len(existing) < 20 and sum(bool(x["reserved"]) for x in existing) < 2, "budget", 409
     )
     text = prompt(p["brief"])
     jid = uid()
@@ -103,6 +120,20 @@ def command(db, pid, path, body, token):
         actual=None,
         audit=[[now(), "local", "queued"]],
     )
+    rates=policy()
+    if rates:
+        pending=risk(existing)
+        require(confirmation=="paid:"+str(s["version"])+":"+rates["version"]+":"+",".join(pending),"paid_confirmation",409)
+        estimate,maximum=quote(rates,text)
+        occupied=sum(
+            x.get("reserved",0)+(x.get("hold") or 0)+(x.get("estimated_cost") or 0)
+            for x in existing if x.get("rates")
+        )
+        require(maximum<=rates["single"] and occupied+maximum<=rates["project"],"budget",409)
+        j.update(provider="openai",model=rates["model"],rates=rates,estimated_input=estimate,
+            maximum=maximum,reserved=maximum,hold=0,estimated_cost=None,bill=None,billing="reserved",
+            client_id=uid(),param_digest=sha(encode(params(rates["model"],text))),risk_ack=pending)
+        j["audit"].append([now(),"local",confirmation])
     db.execute("INSERT INTO style_jobs VALUES(?,?,?)", (jid, pid, encode(j)))
     return dict(job_id=jid)
 
@@ -120,7 +151,11 @@ def invalidate(db, pid):
     for j in jobs(db, pid):
         r = j["record"]
         if r["status"] in ("queued", "paused", "running") and not valid(db, r):
-            write(db, j, "superseded")
+            if j.get("rates") and r["status"]=="running":
+                j["stale"]=True
+                db.execute("UPDATE style_jobs SET body=? WHERE id=?",(encode(j),r["job_id"]))
+            else:
+                write(db, j, "superseded")
 
 
 def claim(db):
@@ -129,6 +164,14 @@ def claim(db):
         if r["status"] == "running" and r["attempts"][-1]["lease_expires_at"] <= now():
             write(db, j, UNKNOWN)
         elif r["status"] == "queued":
+            if not enabled() or (j.get("rates") != policy()):
+                continue
+            if j.get("rates"):
+                if risk(jobs(db,r["project_id"]))!=j["risk_ack"]:
+                    write(db,j,"cancelled")
+                    continue
+                require(j["param_digest"]==sha(encode(params(j["model"],j["prompt"]))) and
+                        quote(j["rates"],j["prompt"])[1]==j["reserved"],"intent")
             if not valid(db, r):
                 write(db, j, "superseded")
                 continue
@@ -138,13 +181,13 @@ def claim(db):
             a = dict(
                 attempt_id=uid(),
                 fence=1,
-                worker_id="synthetic",
+                worker_id="openai" if j.get("rates") else "synthetic",
                 started_at=now(),
                 finished_at=None,
                 lease_expires_at=now(30),
                 result="running",
                 error_code=None,
-                provider_request_id=uid(),
+                provider_request_id=None if j.get("rates") else uid(),
                 log=None,
             )
             r["attempts"].append(a)
@@ -157,15 +200,15 @@ def claim(db):
 def settle(db, j):
     r = j["record"]
     receipt = j["receipt"]
-    require(
-        receipt["request_id"] == r["attempts"][-1]["provider_request_id"]
-        and receipt["actual"] == 0
-        and sha(encode(receipt)) == j["receipt_digest"],
-        "receipt",
-        409,
-    )
-    j["actual"] = 0
-    if not valid(db, r):
+    require(sha(encode(receipt))==j["receipt_digest"],"receipt",409)
+    if j.get("rates"):
+        require(receipt["request_id"]==j["client_id"] and receipt["trace"]==r["attempts"][-1]["provider_request_id"],"receipt",409)
+        estimate=cost(j["rates"],receipt["usage"])
+        j.update(estimated_cost=estimate,billing="pending_invoice",hold=0,usage=receipt["usage"],completion=receipt["completion"])
+    else:
+        require(receipt["request_id"]==r["attempts"][-1]["provider_request_id"] and receipt["actual"]==0,"receipt",409)
+        j["actual"]=0
+    if j.get("stale") or not valid(db,r):
         write(db, j, "superseded")
         return {}
     try:
@@ -199,20 +242,38 @@ def guarded(db, job):
     return j
 
 
-def tick(store, provider):
+def tick(store, provider=None):
     with store.transaction(True) as db:
         job = claim(db)
     if not job:
         return
     a = job["record"]["attempts"][-1]
     try:
-        receipt = provider.generate(job["prompt"], a["provider_request_id"])
+        if job.get("rates"):
+            require(policy()==job["rates"],"blocked")
+            provider=provider or OpenAI(job["model"])
+        else:
+            provider=provider or Synthetic()
+        receipt=provider.generate(job["prompt"],job.get("client_id") or a["provider_request_id"])
+        if job.get("rates"):
+            cost(job["rates"],receipt["usage"])
+    except Fault as e:
+        with store.transaction(True) as db:
+            write(
+                db,
+                guarded(db, job),
+                "cancelled" if e.code == "blocked" else UNKNOWN,
+            )
+        return
     except Exception:
         with store.transaction(True) as db:
             write(db, guarded(db, job), UNKNOWN)
         return
     with store.transaction(True) as db:
         j = guarded(db, job)
+        if job.get("rates"):
+            j["record"]["attempts"][-1]["provider_request_id"]=receipt["trace"]
+            job["record"]["attempts"][-1]["provider_request_id"]=receipt["trace"]
         j.update(receipt=receipt, receipt_digest=sha(encode(receipt)))
         db.execute(
             "UPDATE style_jobs SET body=? WHERE id=?",
@@ -227,9 +288,8 @@ def launch(store):
         while True:
             time.sleep(1)
             try:
-                tick(store, Synthetic())
+                tick(store)
             except Exception:
                 print("style worker: transaction interrupted", flush=True)
 
-    if enabled():
-        threading.Thread(target=run, daemon=True).start()
+    threading.Thread(target=run, daemon=True).start()

@@ -100,7 +100,7 @@ try {
   ]) {
     await click(name);
     await title(name);
-    await title("P05 · 红色自动售货机");
+    await title(name === "风格建议" ? "美术风格" : "P05 · 红色自动售货机");
   }
   await click("环境与设置");
   await p.locator(".row").nth(5).waitFor();

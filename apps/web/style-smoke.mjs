@@ -42,7 +42,29 @@ try {
   await p.locator("input").fill("Sakura Town · S1");
   await p.locator("form button.primary").click();
   await title("Sakura Town · S1");
-  await click("风格建议");
+  const calls = [];
+  p.on("request", (req) => {
+    if (req.url().includes("/api/v1/projects/")) calls.push(req.url());
+  });
+  for (let i = 0; i < 3; i++) {
+    calls.length = 0;
+    await click("风格建议");
+    await title("美术风格");
+    assert.equal(await p.locator(".direction").count(), 1);
+    assert.equal(await p.locator(".pilot").count(), 0);
+    assert.equal(calls.length, 1);
+    assert.ok(calls[0].endsWith("/styles"));
+    if (i === 2) break;
+    await click("资产提取");
+    await title("P05 · 红色自动售货机");
+    assert.equal(await p.locator(".direction").count(), 0);
+    assert.equal(await p.locator(".pilot").count(), 1);
+    if (i === 1) {
+      await p.reload();
+      await title("Sakura Town · S1");
+    }
+  }
+  console.log("exclusive routing OK");
   await p.getByLabel("风格名称").fill("春日");
   await p.getByLabel("美术方向").fill("樱花与暖色街道");
   await click("保存草稿");
@@ -72,7 +94,25 @@ try {
       await p.getByLabel("创意简报").fill("春日小镇，正交镜头");
       await click("请求风格建议");
     };
+    let requests = 0;
+    await p.route("**/styles/suggest", async (route) => {
+      requests++;
+      await route.fetch();
+      await route.abort("connectionreset");
+    });
     await suggest();
+    await p.getByText(/已登记 ·/).waitFor();
+    await p.reload();
+    await title("Sakura Town · S1");
+    await click("风格建议");
+    await p.getByText(/已登记 ·/).waitFor();
+    assert.equal(requests, 1);
+    assert.ok(
+      await p.getByRole("button", { name: "请求风格建议" }).isDisabled(),
+    );
+    await p.unroute("**/styles/suggest");
+    await click("放弃本地记录");
+    console.log("lost response reconciled after reload without replay");
     await click("Synthetic · 春光 · #4");
     await p.getByLabel("风格名称").fill("新春");
     await click("保存草稿");

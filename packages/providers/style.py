@@ -66,46 +66,14 @@ class Synthetic:
         )
 
 
-class OpenAI:
-    """Chat Completions codec. No live transport until billing can be verified."""
-
-    def __init__(self, model, transport):
-        self.model = model
-        self.transport = transport
-
-    def generate(self, prompt, request_id):
-        response = self.transport(
-            "/v1/chat/completions",
-            dict(
-                model=self.model,
-                messages=[dict(role="user", content=prompt)],
-                max_completion_tokens=2048,
-                response_format=dict(type="json_object"),
-            ),
-            request_id,
-            timeout=30,
-            max_bytes=65536,
-        )
-        choice = response["choices"][0]
-        require(
-            choice["finish_reason"] == "stop" and not choice["message"].get("refusal"),
-            "refused",
-        )
-        return dict(
-            content=choice["message"]["content"],
-            request_id=response["id"],
-            usage=response["usage"],
-            actual=None,
-        )
+from .openai_http import OpenAI,policy
 
 
 def enabled():
-    return os.getenv("STYLE_PROVIDER") == "synthetic" and os.getenv("STYLE_TEST") == "1"
+    return bool(policy()) or (os.getenv("STYLE_PROVIDER")=="synthetic" and os.getenv("STYLE_TEST")=="1")
 
 
 def reason():
-    return (
-        "synthetic/test"
-        if enabled()
-        else "付费通道未授权或缺乏可核验账单，手工编辑可用"
-    )
+    if policy():
+        return "OpenAI · 标准 USD 费率"
+    return "synthetic/test" if enabled() else "付费通道未授权或费率不可用，手工编辑可用"

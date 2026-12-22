@@ -1,5 +1,5 @@
 from packages.pipeline import style_jobs
-from packages.providers.style import enabled, reason
+from packages.providers.style import enabled, reason, policy
 import json
 from fastapi import Request, Header
 from packages.domain.styles import snapshot, mutate
@@ -9,6 +9,14 @@ from .service import get
 
 def attach(app, store):
     base = "/api/v1/projects/{pid}/styles"
+
+    @app.get(base+"/pending/{token}")
+    def pending(pid:str,token:str,request:Request):
+        with store.transaction() as db:
+            actor=request.state.actor
+            get(db,actor,pid,True)
+            row=db.execute("SELECT result FROM receipts WHERE actor=? AND scope=? AND token=?",(actor,"styles/"+pid,token)).fetchone()
+            return {"result":json.loads(row[0]) if row else None}
 
     @app.get(base + "/current")
     def effective(pid: str, request: Request):
@@ -27,7 +35,7 @@ def attach(app, store):
                     {k: v for k, v in j.items() if k not in ("receipt", "prompt")}
                     for j in items
                 ],
-                enabled=enabled(),
+                enabled=enabled(), pricing=policy(),risk=style_jobs.risk(items),
                 provider=reason(),
             )
 
@@ -58,7 +66,7 @@ def attach(app, store):
                 require(hit[0] == digest, "key_conflict", 409)
                 return json.loads(hit[1])
             if path in ("suggest", "action"):
-                result = style_jobs.command(db, pid, path, body, token)
+                result = style_jobs.command(db, pid, path, body, token,confirmation)
             else:
                 mutate(db, pid, actor, path, body, confirmation)
                 style_jobs.invalidate(db, pid)

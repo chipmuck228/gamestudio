@@ -36,13 +36,39 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
   const [brief, typeBrief] = useState(""),
     [compare, against] = useState("");
   const generation = useRef(0);
-  const pending = useRef<any>(null);
+  const slot = "style-mutation:" + pid;
+  const [pending, remember] = useState<any>(() =>
+    JSON.parse(localStorage.getItem(slot) || "null"),
+  );
+  const [verified, verify] = useState("");
+  const sending = useRef(false);
+  function forget(key: string) {
+    if (JSON.parse(localStorage.getItem(slot) || "null")?.key === key)
+      localStorage.removeItem(slot);
+    remember(null);
+    verify("");
+  }
+  async function reconcile(op: any) {
+    verify("");
+    const response = await fetch(
+      url + "/pending/" + encodeURIComponent(op.key),
+    );
+    if (!response.ok) throw Error("核对失败，请重新连接");
+    const { result } = await response.json();
+    await load();
+    verify(
+      result
+        ? "已登记 · " +
+            (result.job_id || result.record_ref?.revision_id || "已提交")
+        : "暂无回执，原请求仍可能已送达",
+    );
+  }
   function open(x?: any) {
     pick(x?.ref ?? null);
     edit(x?.record.payload ?? blank());
     note("");
   }
-  async function load(savedId?:string) {
+  async function load(savedId?: string) {
     const g = ++generation.current;
     const r = await fetch(url);
     if (!r.ok) throw Error("读取失败，请检查会话");
@@ -50,12 +76,10 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
     if (g !== generation.current) return;
     set(data);
     if (savedId)
-      open(
-        data.history.find((x: any) => x.ref.revision_id === savedId),
-      );
+      open(data.history.find((x: any) => x.ref.revision_id === savedId));
   }
   useEffect(() => {
-    load().catch((e) => error(e.message));
+    (pending ? reconcile(pending) : load()).catch((e) => error(e.message));
   }, []);
   async function send(
     path: string,
@@ -63,18 +87,41 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
     payload: any,
     confirmation = "",
   ) {
-    if (busy) return;
+    if (busy || sending.current || pending) return;
+    sending.current = true;
     ++generation.current;
     const body = JSON.stringify({ command, payload });
-    if (pending.current && pending.current.body !== body) {
-      error("请先核对未决操作");
-      return;
-    }
-    const key = pending.current?.key ?? crypto.randomUUID();
-    pending.current = { body, key };
+    const key = crypto.randomUUID();
     wait(true);
     error("");
     try {
+      const hash = await crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(body),
+      );
+      const digest = Array.from(new Uint8Array(hash), (x) =>
+        x.toString(16).padStart(2, "0"),
+      ).join("");
+      const previous = localStorage.getItem(slot);
+      if (previous) {
+        const op = JSON.parse(previous);
+        remember(op);
+        await reconcile(op);
+        return;
+      }
+      const op = {
+        pid,
+        path: url + "/" + path,
+        command,
+        key,
+        digest,
+        category: path,
+        version: payload.expected_row_version ?? s.version,
+        target:
+          payload.target_ref ?? payload.base_ref ?? payload.job_id ?? s.current,
+      };
+      localStorage.setItem(slot, JSON.stringify(op));
+      remember(op);
       const r = await fetch(url + "/" + path, {
         method: "POST",
         headers: {
@@ -86,7 +133,8 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
         body,
       });
       if (r.status >= 500) throw Error();
-      pending.current = null;
+      if ([401, 408, 429].includes(r.status)) throw Error();
+      forget(key);
       if (!r.ok) {
         error(
           r.status === 409
@@ -97,20 +145,27 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
       }
       await load((await r.json()).record_ref?.revision_id);
     } catch {
-      error("请刷新核对结果，未自动重发");
+      error("请求结果待核对，未自动重发");
+      const saved = localStorage.getItem(slot);
+      if (saved)
+        await reconcile(JSON.parse(saved)).catch(() =>
+          error("核对失败，请重新连接"),
+        );
     } finally {
+      sending.current = false;
       wait(false);
     }
   }
   useEffect(() => {
     if (
       busy ||
+      pending ||
       !s?.jobs.some((j: any) => ["queued", "running"].includes(j.record.status))
     )
       return;
     const timer = setTimeout(() => load().catch((e) => error(e.message)), 1200);
     return () => clearTimeout(timer);
-  }, [s, busy]);
+  }, [s, busy, pending]);
   if (!s) return <p>{err || "正在读取风格…"}</p>;
   const version = { expected_row_version: s.version },
     head = ref && s.heads[ref.entity_id],
@@ -164,7 +219,37 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
           </button>
         </p>
       )}
-      <fieldset disabled={busy}>
+      {pending && !busy && (
+        <section>
+          <h3>未决操作 · {pending.command}</h3>
+          <p>
+            {pending.pid} · {pending.target?.revision_id || pending.version} ·{" "}
+            {pending.digest}
+          </p>
+          <p>{verified}</p>
+          <button
+            onClick={() => reconcile(pending).catch((e) => error(e.message))}
+          >
+            核对服务器
+          </button>
+          <button
+            disabled={!verified}
+            onClick={() => {
+              if (
+                confirm(
+                  "仅放弃本地记录，不撤销服务器任务或费用。新请求可能重复计费。",
+                )
+              ) {
+                forget(pending.key);
+                error("");
+              }
+            }}
+          >
+            放弃本地记录
+          </button>
+        </section>
+      )}
+      <fieldset disabled={busy || !!pending}>
         <details open={s.enabled}>
           <summary>创意简报 · {s.provider}</summary>
           <textarea
@@ -176,16 +261,48 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
           <button
             className="primary"
             disabled={!s.enabled || !brief.trim()}
-            onClick={() =>
-              send("suggest", "suggest_style", { brief, source_artifacts: [] })
-            }
+            onClick={() => {
+              let authorization = "";
+              if (s.pricing) {
+                if (
+                  !confirm(
+                    "同意发送简报至 OpenAI，每次最多 USD " +
+                      s.pricing.single / 1e9 +
+                      "。" +
+                      (s.risk.length
+                        ? "已有结果未知的请求，可能重复收费。确认按新任务发送？"
+                        : "确认付费？"),
+                  )
+                )
+                  return;
+                authorization = [
+                  "paid",
+                  s.version,
+                  s.pricing.version,
+                  s.risk.join(","),
+                ].join(":");
+              }
+              send(
+                "suggest",
+                "suggest_style",
+                { brief, source_artifacts: [] },
+                authorization,
+              );
+            }}
           >
             请求风格建议
           </button>
-          {s.enabled && (
+          {s.pricing ? (
             <p>
-              测试数据 · 已用 {s.jobs.length}/20 次 · 同时占用上限 2 · 不联网
+              {s.pricing.model} · USD · 项目上限 {s.pricing.project / 1e9} ·
+              费率 {s.pricing.version}
             </p>
+          ) : (
+            s.enabled && (
+              <p>
+                测试数据 · 已用 {s.jobs.length}/20 次 · 同时占用上限 2 · 不联网
+              </p>
+            )
           )}
           {s.jobs.map((j: any) => {
             const r = j.record,
@@ -199,11 +316,26 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
               <details key={r.job_id}>
                 <summary>
                   {j.provider} · {r.status} ·{" "}
-                  {j.actual === null ? "费用待核对" : "费用 0"} · {r.created_at}
+                  {j.rates
+                    ? "Usage 估算 USD " +
+                      (j.estimated_cost === null
+                        ? "未知"
+                        : j.estimated_cost / 1e9) +
+                      " · " +
+                      j.billing
+                    : j.actual === null
+                      ? "费用待核对"
+                      : "费用 0"}{" "}
+                  · {r.created_at}
                 </summary>
                 <p>
                   {j.model} · {r.job_id} · {a?.provider_request_id} · 预留{" "}
-                  {j.reserved} 测试额度
+                  {j.rates
+                    ? "USD " +
+                      j.reserved / 1e9 +
+                      " · 账单未核对 · " +
+                      j.client_id
+                    : j.reserved + " 测试额度"}
                 </p>
                 <p>提示词 SHA-256 · {j.digest}</p>
                 {a && (
