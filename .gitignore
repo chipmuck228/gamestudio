@@ -1,0 +1,9 @@
+.venv/
+.env
+.local/
+node_modules/
+dist/
+__pycache__/
+*.sqlite*
+*.log
+*.key
