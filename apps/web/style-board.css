@@ -1,10 +1,77 @@
-.direction{max-width:1080px;border-bottom:1px solid #454749;padding-bottom:32px;overflow-wrap:anywhere}
-.direction fieldset{border:none;padding:0;margin:12px 0;min-width:0}
-.direction label{display:block;color:#b6bdc6;font-size:13px;margin:10px 0;flex:1;min-width:90px}
-.direction :is(input:not([type=checkbox]),textarea,select){display:block;background:#1c2026;color:#efefef;border:1px solid #454951;border-radius:5px;width:100%;min-width:0;padding:9px;margin-top:6px}
-.direction textarea{font:inherit;line-height:1.6;min-height:72px}
-.direction .strip,.direction .swatches{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.direction .swatches{gap:2px}
-.direction .swatches input[type=color]{height:115px;border:0;padding:0;cursor:pointer}
-.direction button{margin:4px}
-.direction small{display:block;color:#97b7ba}
+.direction {
+  max-width: 1080px;
+  border-bottom: 1px solid #454749;
+  padding-bottom: 32px;
+  overflow-wrap: anywhere;
+}
+.direction fieldset {
+  border: none;
+  padding: 0;
+  margin: 12px 0;
+  min-width: 0;
+}
+.direction label {
+  display: block;
+  color: #b6bdc6;
+  font-size: 13px;
+  margin: 10px 0;
+  flex: 1;
+  min-width: 90px;
+}
+.direction :is(input:not([type="checkbox"]), textarea, select) {
+  display: block;
+  background: #1c2026;
+  color: #efefef;
+  border: 1px solid #454951;
+  border-radius: 5px;
+  width: 100%;
+  min-width: 0;
+  padding: 9px;
+  margin-top: 6px;
+}
+.direction textarea {
+  font: inherit;
+  line-height: 1.6;
+  min-height: 72px;
+}
+.direction .strip,
+.direction .swatches {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.direction .swatches {
+  gap: 2px;
+}
+.direction .swatches input[type="color"] {
+  height: 115px;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.direction button {
+  margin: 4px;
+}
+.direction small {
+  display: block;
+  color: #97b7ba;
+}
+.direction button {
+  display: inline-flex;
+}
+.direction summary {
+  cursor: pointer;
+  padding: 10px 0;
+  color: #b6e88b;
+}
+.direction details {
+  border-block: 1px solid #33383d;
+  margin: 10px 0;
+}
+.direction .strip > select {
+  width: auto;
+}
+.direction small {
+  letter-spacing: 0;
+}
