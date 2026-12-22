@@ -108,3 +108,43 @@ class Pilot(unittest.TestCase):
         self.assertFalse(c.approval("model_plan"))
         with self.assertRaises(Fault):
             guard(c, j, a)
+
+    def test_pause_budget(self):
+        from packages.pipeline.jobs import action, finish
+
+        self.approve()
+        c = self.c
+        r = queue(c)
+        j = c.s["jobs"][r["job_id"]]
+
+        def send(op):
+            return action(
+                c,
+                dict(
+                    job_id=r["job_id"],
+                    action=op,
+                    expected_row_version=r["row_version"],
+                    reason="test",
+                    evidence_refs=[],
+                    rerun_nonce="fresh",
+                ),
+            )
+
+        for _ in range(3):
+            send("pause")
+            send("resume")
+        self.assertEqual(r["attempts"], [])
+        claim(c, j)
+        send("pause")
+        finish(c, j, "paused")
+        send("resume")
+        claim(c, j)
+        with self.assertRaises(Fault):
+            send("pause")
+        finish(c, j, "failed")
+        self.assertIsNone(claim(c, j))
+        self.assertEqual(len(r["attempts"]), r["max_attempts"])
+        new = send("retry")
+        self.assertNotEqual(new["job_id"], r["job_id"])
+        self.assertEqual(new["attempts"], [])
+        self.assertEqual(r["status"], "failed")

@@ -52,6 +52,10 @@ scene.unit_settings.scale_length = 1
 verts = []
 triangles = 0
 components = set()
+minimum_area = float("inf")
+minimum_det = float("inf")
+materials = set()
+panel = []
 for obj in scene.objects:
     if obj.type != "MESH":
         raise ValueError("only static geometry")
@@ -68,6 +72,11 @@ for obj in scene.objects:
         for m in mesh.materials
     ):
         raise ValueError("material")
+    minimum_area = min(minimum_area, min(t.area for t in mesh.loop_triangles))
+    minimum_det = min(minimum_det, obj.matrix_world.to_3x3().determinant())
+    materials.update(m.name for m in mesh.materials)
+    if obj.name.startswith("panel__"):
+        panel.append(list(obj.matrix_world.translation))
     components.add(obj.name.split("__")[0])
     triangles += len(mesh.loop_triangles)
     verts.extend(obj.matrix_world @ v.co for v in mesh.vertices)
@@ -77,6 +86,10 @@ stats = dict(
     min=[min(v[i] for v in verts) for i in range(3)],
     max=[max(v[i] for v in verts) for i in range(3)],
     triangles=triangles,
+    minimum_area=minimum_area,
+    minimum_det=minimum_det,
+    materials=sorted(materials),
+    right_front=any(x > 0.1 and y < -0.32 for x, y, z in panel),
     components=sorted(components),
     version=bpy.app.version_string,
 )

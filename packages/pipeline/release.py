@@ -59,7 +59,16 @@ def folder(c, v, final=False):
 def prepare(c):
     c.gate(list(GATES)[:-1])
     c.qa()
-    v = sum(r["kind"] == "release_candidate" for r in c.s["history"]) + 1
+    allocated = [
+        c.record(r)["payload"]["proposed_version"]
+        for r in c.s["history"]
+        if r["kind"] == "release_candidate"
+    ]
+    allocated.extend(
+        row[0]
+        for row in c.db.execute("select version from intents where pid=?", (c.pid,))
+    )
+    v = max(allocated, default=0) + 1
     while folder(c, v).exists() or folder(c, v, True).exists():
         v += 1
     stage = folder(c, v)
@@ -165,7 +174,19 @@ def prepare_intent(store, pid, jid, a):
         )
         db.execute(
             "insert into intents values(?,?,'PREPARED',?)",
-            (pid, v, encode(dict(marker=marker, jid=jid, attempt=a["attempt_id"]))),
+            (
+                pid,
+                v,
+                encode(
+                    dict(
+                        marker=marker,
+                        jid=jid,
+                        attempt=a["attempt_id"],
+                        fence=a["fence"],
+                        job_key=j["record"]["idempotency_key"],
+                    )
+                ),
+            ),
         )
         c.event("PREPARED", None, marker)
         c.save()
@@ -207,9 +228,10 @@ def register(c, checkpoint=lambda _: None):
     )
     stage = folder(c, v)
     dest = folder(c, v, True)
+    require(stage.exists() != dest.exists(), "ambiguous_package", 409)
     if stage.exists():
-        require(not dest.exists(), "version_taken", 409)
         put(stage / "COMMITTED.json", encode(marker))
+        checkpoint("marker")
         verify(stage, p, marker)
         dest.parent.mkdir(parents=True, exist_ok=True)
         for path in stage.iterdir():
@@ -218,9 +240,10 @@ def register(c, checkpoint=lambda _: None):
         sync(stage)
         checkpoint("before")
         rename_exclusive(stage, dest)
-        sync(dest.parent)
-        sync(stage.parent)
         checkpoint("after")
+    # Repeat durability barriers even when resuming after rename.
+    sync(dest.parent)
+    sync(stage.parent)
     verify(dest, p, marker)
     p.update(
         candidate=marker["candidate"],
@@ -236,33 +259,72 @@ def register(c, checkpoint=lambda _: None):
     return ref
 
 
-def recover(store):
+def recover(store, checkpoint=lambda _: None):
+    # PREPARED is an irreversible handoff. An expired execution lease is no
+    # longer commit authority: use the intent and the coordinator write lock.
     with store.transaction(True) as db:
         for pid, v, raw in db.execute(
             "select pid,version,body from intents where state='PREPARED'"
         ).fetchall():
-            intent = json.loads(raw)
             c = Chain(store, db, pid)
-            j = c.s["jobs"][intent["jid"]]
-            r = j["record"]
+            owner = None
             try:
+                intent = json.loads(raw)
+                j = c.s["jobs"][intent["jid"]]
+                r = j["record"]
+                a = r["attempts"][-1]
+                marker = intent["marker"]
+                require(
+                    r["job_type"] == "publish"
+                    and r["project_id"] == pid
+                    and r["job_id"] == intent["jid"]
+                    and r["idempotency_key"] == intent["job_key"]
+                    and r["active_attempt_id"] == intent["attempt"] == a["attempt_id"]
+                    and a["fence"] == intent["fence"]
+                    and a["result"] == "running"
+                    and r["input_refs"][-2:]
+                    == [marker["candidate"], marker["approval"]],
+                    "intent_identity",
+                    409,
+                )
+                owner = j
+                candidate = c.payload("release_candidate")
                 require(
                     current(c, j)
-                    and r["active_attempt_id"] == intent["attempt"]
                     and r["status"] == "running"
-                    and c.h["release_candidate"] == intent["marker"]["candidate"],
+                    and c.h["release_candidate"] == marker["candidate"]
+                    and candidate["proposed_version"] == v
+                    and candidate["model_approval"] == c.approval("asset_revision")
+                    and all(
+                        p["rights"] in ("owned", "licensed")
+                        for p in candidate["provenance"]
+                    ),
                     "stale",
                     409,
                 )
-                r["output_refs"] = [register(c)]
+                checkpoint("prepared")
+                r["output_refs"] = [register(c, checkpoint)]
                 finish(c, j, "succeeded")
-            except (Fault, OSError):
+            except (
+                Fault,
+                KeyError,
+                IndexError,
+                ValueError,
+                TypeError,
+                FileExistsError,
+            ) as error:
                 db.execute(
                     "update intents set state='QUARANTINE' where pid=? and version=?",
                     (pid, v),
                 )
-                if r["status"] in ("running", "cancel_requested"):
-                    finish(c, j, "failed", "quarantine")
+                c.event("QUARANTINE", v, None, str(error)[:120])
+                if owner and r["status"] in ("running", "cancel_requested"):
+                    finish(
+                        c,
+                        j,
+                        "cancelled" if r["status"] == "cancel_requested" else "failed",
+                        "quarantine",
+                    )
             c.save()
 
 
@@ -272,6 +334,20 @@ def catalog(c):
         p = c.record(ref)["payload"]
         state = "published"
         try:
+            receipt = c.db.execute(
+                "select body from intents where pid=? and version=? and state='COMMITTED'",
+                (c.pid, p["version"]),
+            ).fetchone()
+            require(
+                receipt
+                and json.loads(receipt[0])["marker"]
+                == dict(
+                    candidate=p["candidate"],
+                    approval=p["publish_approval"],
+                    digest=p["package_sha256"],
+                ),
+                "receipt",
+            )
             verify(
                 folder(c, p["version"], True),
                 p,
@@ -281,7 +357,7 @@ def catalog(c):
                     digest=p["package_sha256"],
                 ),
             )
-        except (Fault, OSError):
+        except (Fault, OSError, ValueError, KeyError, TypeError):
             state = "degraded"
         result.append(
             dict(

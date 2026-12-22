@@ -81,9 +81,22 @@ def current(c, j):
     )
 
 
+def remaining(r):
+    return r["max_attempts"] - len(r["attempts"])
+
+
+TRANSITIONS = {
+    "queued": {"running", "paused", "cancelled", "superseded"},
+    "paused": {"queued", "cancelled", "superseded"},
+    "retry_wait": {"queued", "paused", "cancelled", "superseded"},
+    "running": {"succeeded", "failed", "superseded", "retry_wait", "cancel_requested"},
+    "cancel_requested": {"paused", "cancelled"},
+}
+
+
 def move(c, r, status, reason=""):
     old = r["status"]
-    require(old not in TERMINAL, "terminal", 409)
+    require(status in TRANSITIONS.get(old, ()), "transition", 409)
     r.update(status=status, row_version=r["row_version"] + 1, updated_at=now())
     c.event("job:" + r["job_id"], old, status, reason)
 
@@ -97,6 +110,9 @@ def claim(c, j):
     if not current(c, j):
         move(c, r, "superseded")
         return
+    if remaining(r) <= 0:
+        move(c, r, "cancelled", "attempt_budget_exhausted")
+        return
     a = dict(
         attempt_id=uid(),
         fence=len(r["attempts"]) + 1,
@@ -109,6 +125,7 @@ def claim(c, j):
         provider_request_id=None,
         log=None,
     )
+    j["launch"] = dict(attempt=a["attempt_id"], fence=a["fence"], phase="claimed")
     r["attempts"].append(a)
     r.update(active_attempt_id=a["attempt_id"], error_code=None)
     move(c, r, "running")
@@ -144,6 +161,8 @@ def finish(c, j, status, err=None):
         error_code=err,
         not_before=now(3) if status == "retry_wait" else None,
     )
+    if "launch" in j:
+        j["launch"]["phase"] = "finished"
     j["process"] = None
     move(c, r, status, err)
 
@@ -157,8 +176,35 @@ def action(c, p):
     for evidence in p["evidence_refs"]:
         c.record(evidence)
     if op == "retry":
-        require(s in TERMINAL and p["rerun_nonce"] and current(c, j), "retry", 409)
-        return queue(c, r["job_type"], p["rerun_nonce"], j["extra"])
+        require(
+            s in TERMINAL
+            and p["rerun_nonce"]
+            and (
+                current(c, j)
+                or (
+                    s == "succeeded"
+                    and r["job_type"] == "build"
+                    and not j["extra"]
+                    and c.h.get("asset_revision") in r["output_refs"]
+                    and all(ref in c.h.values() for ref in r["input_refs"])
+                )
+            ),
+            "retry",
+            409,
+        )
+        rerun = queue(c, r["job_type"], p["rerun_nonce"], j["extra"])
+        require(rerun["job_id"] != r["job_id"], "new_nonce_required", 409)
+        return rerun
+    if r["job_type"] == "publish":
+        require(
+            not c.db.execute(
+                "select 1 from intents where pid=? and state='PREPARED'", (c.pid,)
+            ).fetchone(),
+            "publish_in_recovery",
+            409,
+        )
+    if (op == "pause" and s == "running") or op == "resume":
+        require(remaining(r) > 0, "attempt_budget_exhausted", 409)
     if op == "resume" and s == "paused":
         target = "queued"
     elif op in ("pause", "cancel") and s in (

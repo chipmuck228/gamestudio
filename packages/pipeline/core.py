@@ -344,6 +344,16 @@ class Chain:
         ):
             require(slot in self.h, "missing_" + slot, 409)
             q = self.payload(slot)
+            from .qa import REQUIRED
+
+            passed = {
+                item["code"]
+                for item in q["checks"]
+                if item["severity"] == "blocking"
+                and item["result"] == "pass"
+                and item["evidence"]
+            }
+            require(REQUIRED[slot] <= passed, "missing_checks_" + slot, 409)
             require(
                 q["target"] == self.h["asset_revision"]
                 and all(

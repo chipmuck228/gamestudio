@@ -33,8 +33,6 @@ func verify():
     collider.shape.size = bounds.size
     collider.position = bounds.get_center()
     wrapper.add_child(collider)
-    print("PILOT ",JSON.stringify({"size":[bounds.size.x,bounds.size.y,bounds.size.z],"triangles":faces,"right_front":right,"base":bounds.position.y}))
-    if not right or not bounds.get_center().is_equal_approx(Vector3(0,bounds.size.y/2,0)) or not collider.shape.size.is_equal_approx(bounds.size) or not collider.position.is_equal_approx(bounds.get_center()):
-        quit(3)
-        return
+    print("PILOT ",JSON.stringify({"size":[bounds.size.x,bounds.size.y,bounds.size.z],"center":[bounds.get_center().x,bounds.get_center().y,bounds.get_center().z],"collision_size":[collider.shape.size.x,collider.shape.size.y,collider.shape.size.z],"collision_center":[collider.position.x,collider.position.y,collider.position.z],"triangles":faces,"right_front":right,"base":bounds.position.y}))
+    # Report measurements even on mismatch; each gate is evaluated by the coordinator.
     quit(0)

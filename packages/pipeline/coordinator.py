@@ -1,6 +1,7 @@
 import os, time, json, logging, threading
 from .core import (
     Chain,
+    uid,
     Fault,
     require,
     now,
@@ -12,7 +13,7 @@ from .core import (
     validate,
     artifact,
 )
-from .jobs import claim, guard, current, finish
+from .jobs import claim, guard, current, finish, remaining
 from .worker import build, REGISTRY
 
 
@@ -60,48 +61,9 @@ def commit_model(c, j, root, stats, files):
     for k in ["asset_revision", "release_candidate"]:
         c.s["reviews"].pop(k, None)
     c.s["stats"] = stats
-    for slot, kind, codes in [
-        (
-            "technical",
-            "technical",
-            [
-                "FILE_SET",
-                "COMPONENTS",
-                "GEOMETRY",
-                "DIMENSIONS",
-                "ORIGIN",
-                "TRANSFORM",
-                "MATERIAL_UV",
-                "LOD",
-                "GLB_ROUNDTRIP",
-            ],
-        ),
-        ("godot", "godot_smoke", ["GODOT_SMOKE", "COLLISION"]),
-    ]:
-        data = stats if slot == "technical" else stats["godot"]
-        blocked = "blocked" in data
-        checks = [
-            dict(
-                code=code,
-                result="not_applicable"
-                if code == "LOD"
-                else "fail"
-                if blocked
-                else "pass",
-                severity="advisory" if code == "LOD" else "blocking",
-                observed=json.dumps(data),
-                expected="P05 spec and self-contained static mesh",
-                evidence=[files[3]],
-            )
-            for code in codes
-        ]
-        report = dict(
-            target=ref,
-            qa_kind=kind,
-            tool_version=data.get("version", "unavailable"),
-            checks=checks,
-            summary="blocked" if blocked else "passed",
-        )
+    from .qa import reports
+
+    for slot, report in reports(ref, stats, files, c.payload("asset_spec")):
         r["output_refs"].append(c.add("qa_report", report, [ref], slot))
     j["log"] = [
         line[:180]
@@ -110,61 +72,114 @@ def commit_model(c, j, root, stats, files):
     ][-16:]
 
 
-def alive(pid):
-    if pid is None:
+def stopped(j):
+    # A recycled PID or an inaccessible group is ambiguous. Wait; never adopt it.
+    launch = j.get("launch", {})
+    r = j["record"]
+    if (
+        launch.get("attempt") != r["active_attempt_id"]
+        or launch.get("fence") != r["attempts"][-1]["fence"]
+    ):
+        return False
+    if launch.get("phase") in ("claimed", "starting"):
+        # No permission byte can have been sent in either durable state.
+        return j["process"] is None
+    pid = j["process"]
+    if (
+        not launch.get("token")
+        or launch.get("phase") != "registered"
+        or not isinstance(pid, int)
+        or pid <= 1
+        or launch.get("pgid") != pid
+    ):
         return False
     try:
         os.killpg(pid, 0)
-        return True
     except ProcessLookupError:
-        return False
-    except PermissionError:
         return True
+    except OSError:
+        pass
+    return False
 
 
 def acquire(store):
     with store.transaction(True) as db:
-        for (pid,) in db.execute("select pid from pilot"):
-            c = Chain(store, db, pid)
-            for jid, j in c.s["jobs"].items():
+        if db.execute("select 1 from intents where state='PREPARED'").fetchone():
+            return
+        projects = [
+            Chain(store, db, pid) for (pid,) in db.execute("select pid from pilot")
+        ]
+        # Check every old owner before dispatching any project.
+        for c in projects:
+            for j in c.s["jobs"].values():
                 r = j["record"]
-                if r["status"] in ("running", "cancel_requested"):
-                    if (
-                        alive(j["process"])
-                        or r["attempts"][-1]["lease_expires_at"] > now()
-                    ):
-                        return
+                if r["status"] not in ("running", "cancel_requested"):
+                    continue
+                if r["attempts"][-1]["lease_expires_at"] > now() or not stopped(j):
+                    return
+                if r["job_type"] == "publish" and any(
+                    json.loads(row[0]).get("jid") == r["job_id"]
+                    for row in db.execute(
+                        "select body from intents where pid=? and state='QUARANTINE'",
+                        (c.pid,),
+                    )
+                ):
                     finish(
                         c,
                         j,
-                        j.get("stop", "retry_wait")
-                        if r["status"] == "cancel_requested"
-                        else ("retry_wait" if len(r["attempts"]) < 2 else "failed"),
-                        "lease_lost",
+                        "cancelled" if r["status"] == "cancel_requested" else "failed",
+                        "quarantine",
                     )
                     c.save()
+                    continue
+                status = (
+                    j["stop"]
+                    if r["status"] == "cancel_requested"
+                    else ("retry_wait" if remaining(r) > 0 else "failed")
+                )
+                finish(c, j, status, "lease_lost")
+                c.save()
+        for c in projects:
+            for jid, j in c.s["jobs"].items():
+                r = j["record"]
                 if r["status"] not in ("queued", "retry_wait"):
                     continue
                 a = claim(c, j)
-                if not a:
-                    if r["status"] == "superseded":
-                        c.save()
-                    continue
-                c.save()
-                return pid, jid, a
+                if a or r["status"] in ("superseded", "cancelled"):
+                    c.save()
+                if a:
+                    return c.pid, jid, a
 
 
-def work(store, pid, jid, a):
+def pulses(store, pid, jid, a):
     def heartbeat(process):
         with store.transaction(True) as db:
             c = Chain(store, db, pid)
             j = c.s["jobs"][jid]
             guard(c, j, a)
+            launch = j["launch"]
+            if process is None:
+                launch.update(phase="starting", pgid=None, token=uid())
+            elif launch["phase"] == "starting":
+                launch.update(phase="registered", pgid=process)
+                c.event("registered", a["attempt_id"], dict(launch))
+            else:
+                require(
+                    launch["phase"] == "registered" and launch["pgid"] == process,
+                    "fenced",
+                    409,
+                )
             j["process"] = process
-            j["log"] = ["Process active · " + now()]
+            j["log"] = [launch["phase"] + " · " + now()]
             j["record"]["attempts"][-1]["lease_expires_at"] = now(30)
             c.save()
 
+    heartbeat.starting = lambda: heartbeat(None)
+    return heartbeat
+
+
+def work(store, pid, jid, a):
+    heartbeat = pulses(store, pid, jid, a)
     try:
         with store.transaction() as db:
             c = Chain(store, db, pid)
@@ -181,6 +196,10 @@ def work(store, pid, jid, a):
             from .release import prepare_intent
 
             prepare_intent(store, pid, jid, a)
+            from .release import recover
+
+            recover(store)
+            return
         with store.transaction(True) as db:
             c = Chain(store, db, pid)
             j = c.s["jobs"][jid]
@@ -188,10 +207,10 @@ def work(store, pid, jid, a):
             if r["job_type"] == "build":
                 commit_model(c, j, root, stats, files)
             else:
-                from .release import prepare, register
+                from .release import prepare
 
-                fn = prepare if r["job_type"] == "release_prepare" else register
-                j["record"]["output_refs"] = [fn(c)]
+                require(r["job_type"] == "release_prepare")
+                j["record"]["output_refs"] = [prepare(c)]
             guard_time = j["record"]["attempts"][-1]["lease_expires_at"]
             require(guard_time > now(), "fenced")
             finish(c, j, "succeeded")
@@ -207,11 +226,18 @@ def work(store, pid, jid, a):
                 or r["attempts"][-1]["fence"] != a["fence"]
             ):
                 return
+            if (
+                r["job_type"] == "publish"
+                and db.execute(
+                    "select 1 from intents where pid=? and state='PREPARED'", (pid,)
+                ).fetchone()
+            ):
+                return
             code = e.code if isinstance(e, Fault) else "worker_failure"
             j["log"] = [code]
             status = (
                 "retry_wait"
-                if code in ("worker_exit", "timeout") and len(r["attempts"]) < 2
+                if code in ("worker_exit", "timeout") and remaining(r) > 0
                 else "failed"
             )
             if r["status"] == "cancel_requested":
