@@ -180,3 +180,31 @@ for t in recovery intent_faults; do PYTHONPATH=. .venv/bin/python tests/pilot/$t
 ### 剩余风险
 
 - 切换侧栏阶段（跨页面）时未保存的 Style 编辑暂未全局拦截，仅风格内部切换与浏览器刷新有确认/保留；跨页面前端未保存草稿仍可能丢失，后续可提升为全局路由守卫。
+
+## 02A.UX.1.1 最终最小修正
+
+### 失败复现（基线 `66ecb69`）
+
+- `decisionOf()` 用 `find` 返回第一次审核决定，revoke 后仍显示 approve 状态。
+- 新建草稿（`ref=null`）的 `dirty` 恒为 falsy；重复点击当前风格或新建方向会静默丢弃未保存内容。
+- busy/pending 时生成、保存、审批、选用按钮未禁用，仅靠事件处理器 return，界面未反映真实状态。
+
+### 修复
+
+- `decisionOf()` 改为按 history 顺序取最后一次命中该 `revision_id` 的有效审核决定。
+- `dirty` 对新建草稿用 `JSON.stringify(d) !== JSON.stringify(blank())`，已有修订用 payload 比较；`open()` 在 dirty 时统一确认，`load(savedId)` 以 force 打开；新增 `onDirty` 回调 + `beforeunload`，切换生产阶段/项目时若未保存则确认。
+- busy/pending 时显式禁用生成、保存、审批、选用、列表切换与编辑区，显示“处理中…/待核对…”，保留核对与恢复按钮。
+
+### 测试
+
+- `tests/style/test_styles.py` 新增 `test_review_transitions`，覆盖 approve→select→revoke、revoke→approve、reject→approve、request_changes→approve。
+- `style-smoke.mjs` 新增：revoke 覆盖 approve 的状态显示、dirty 取消保留/确认切换、pending 下生成与列表禁用。
+
+### 修复后回归
+
+- contract 8 OK、local 8 OK、pilot 20 OK、style 30 OK；TypeScript/Vite 通过。
+- Chromium 01A、02A 手工与 synthetic、01B Pilot 全通过；audit、gates、recovery、intent_faults 退出 0。
+- 截图已更新：`overview.png`、`style-synthetic.png`。
+
+- 实际受测代码 SHA：`a36cda25507f184e6a301a168bd0629d66c8f1af`
+- 最终提交 SHA：本证据提交（仅更新本文件）
