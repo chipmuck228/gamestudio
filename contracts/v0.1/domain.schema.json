@@ -1568,6 +1568,14 @@
       "additionalProperties": false
     },
     "ReviewDecision": {
+      "if": {"properties": {"actor": {"const": "automation"}}},
+      "then": {
+        "properties": {
+          "decision": {"enum": ["reject", "request_changes"]},
+          "waived_advisory_codes": {"maxItems": 0},
+          "supersedes": {"type": "null"}
+        }
+      },
       "type": "object",
       "properties": {
         "target": {

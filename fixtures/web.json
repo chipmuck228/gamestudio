@@ -1,0 +1,6 @@
+[
+ {"method":"POST","name":"Pilot","target":"godot4"},
+ {"method":"PATCH","project_id":"prj_A","expected_row_version":0,"name":"Revised"},
+ {"method":"DELETE","project_id":"prj_A","expected_row_version":1},
+ {"method":"GET","limit":20}
+]

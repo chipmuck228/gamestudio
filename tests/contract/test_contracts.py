@@ -72,3 +72,85 @@ class Contracts(unittest.TestCase):
         self.assertEqual(set(states),set(sum(edges,())))
         self.assertEqual(set(states)-{a for a,b in edges},{'succeeded','failed','cancelled','superseded'})
         self.assertEqual(len(edges),24)
+
+    def test_review(self):
+        record = next(r for r in json.loads((F/'domain.json').read_bytes())
+                      if 'decision' in r.get('payload', {}))
+        payload = record['payload']
+        previous = payload['supersedes']
+        for actor, decision, codes, valid in json.loads((F/'review.json').read_bytes()):
+            with self.subTest(actor=actor, decision=decision, codes=codes):
+                payload.update(actor=actor, decision=decision,
+                               waived_advisory_codes=codes, supersedes=None)
+                self.assertEqual(validators['domain'].is_valid(record), valid)
+        payload.update(actor='automation', decision='reject',
+                       waived_advisory_codes=[], supersedes=previous)
+        self.assertFalse(validators['domain'].is_valid(record))
+        cmd = next(c for c in json.loads((F/'api.json').read_bytes())
+                   if c['command'] == 'submit_review')
+        for key in ('actor', 'actor_id', 'actor_type'):
+            self.assertFalse(validators['api'].is_valid(
+                dict(cmd, payload=dict(cmd['payload'], **{key:'human'}))))
+
+    def test_scenario_inputs(self):
+        # Check counterexample premises only. No simulated HTTP or scheduler.
+        import graphlib
+        cases = json.loads((F/'scenarios.json').read_bytes())
+        trace = json.loads((F/'trace.json').read_bytes())
+        self.assertEqual(set(trace), set(cases) | {'review'})
+        for item in trace.values():
+            self.assertTrue(callable(getattr(self, item['test'])))
+            self.assertEqual(item['runtime'], 'not-run')
+        def cyclic(c):
+            graph = graphlib.TopologicalSorter()
+            for a,b in c['edges']:
+                graph.add(a,b)
+            try:
+                graph.prepare()
+            except graphlib.CycleError:
+                return True
+            return False
+
+        def tampered(c):
+            root = F/'semantic-chain'
+            sha = json.loads((root/'scene.json').read_bytes())['input_refs'][0]['content_sha256']
+            return (c['mutation'] == 'append LF to style.json' and
+                    hashlib.sha256((root/'style.json').read_bytes()+b'\n').hexdigest() != sha)
+
+        checks = {
+            'deny_artifact': (403, lambda c: c['resource_project'] not in c['principal_projects']),
+            'stale_edit': (409, lambda c: c['expected'] < c['head']),
+            'unsafe_cloud': ('not_ready', lambda c: c['mode']=='cloud' and not (c['tls'] and c['auth'])),
+            'late_result': ('quarantine', lambda c: c['returned'] < c['active_fence']),
+            'bbox': ('reject', lambda c: any(a+b>1 for a,b in zip(c['xywh'],c['xywh'][2:]))),
+            'duplicates': ('reject each', lambda c: all(len(set(c[k])) < len(c[k])
+                                                       for k in ('asset','instance','material'))),
+            'unknown_material': ('reject', lambda c: c['use'] not in c['catalog']),
+            'missing': ('reject', lambda c: set(c['refs'])-set(c['exists'])),
+            'cross_project': ('reject', lambda c: c['source'] != c['target']),
+            'cycle': ('reject', cyclic),
+            'digest': ('reject', tampered),
+            'old_review': ('block', lambda c: c['approved'] != c['target']),
+            'qa': ('block', lambda c: c['blocking_fail']>0),
+            'rights': ('block', lambda c: c['rights']=='review_required'),
+            'publish': (403, lambda c: c['role']=='worker'),
+            'duplicate_version': (409, lambda c: c['existing']==c['proposed'] and c['different_digest']),
+            'manual': ('branch only', lambda c: c['head'].startswith('manual_') and c['head']!=c['job_base']),
+            'paid': ('unknown_outcome', lambda c: c['receipt'] is None and c['timeout'])
+        }
+        self.assertEqual(set(cases),set(checks))
+        for name,(expected,check) in checks.items():
+            with self.subTest(case=name):
+                self.assertTrue(check(cases[name]))
+                self.assertEqual(cases[name]['expect'],expected)
+
+    def test_web(self):
+        web = validators['web']
+        web.validate({'method':'GET','project_id':'prj_A'})
+        for row in json.loads((F/'web.json').read_bytes()):
+            self.assertFalse(validators['api'].is_valid(row))
+            if row['method'] in ('DELETE','PATCH'):
+                del row['expected_row_version']
+                self.assertFalse(web.is_valid(row))
+        self.assertFalse(web.is_valid({'method':'GET','limit':101}))
+        self.assertFalse(web.is_valid({'method':'GET','project_id':'prj_A','cursor':'x'}))

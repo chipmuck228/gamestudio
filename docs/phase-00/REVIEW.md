@@ -72,3 +72,24 @@ Artifact 是清单内角色、相对名、长度、类型和摘要，Provenance 
 01A 先交付 setup/start/stop/status.sh（scripts 下，幂等、核 PID 归属）、.env.example，再验真实项目增查改归档、导航、空态和能力页。浏览器刷新及重启保留修改，API 测过期写、重复请求、非法访问和端口占用。入口 http://127.0.0.1:8766 。每阶段附命令、操作路径、截图、自动测试和未测项。
 
 01B 手写 P05 规格与完整计划，暂估 0.95×0.75×1.85 m、3000 三角面，红机身、展示窗、控制板、取物口、脚座。注册 Builder 真构建，clean import，浏览器授权加载真 GLB，旋转缩放、正交、线框、边界、面数、版本摘要逐项验。退回、手改、重审、发布，注入重启、过期租约、重复提交和 rename 中断。基底中心、米制，右侧凸钮前面开槽，Blender (x,y,z) → GLB (x,z,-y)，Godot +Y 上 +Z 前，不二次旋转。wrapper 加盒碰撞，验 AABB、左右、重导入和碰撞。缺 Godot 标阻断。禁止静态替身。
+
+## 二审增补（优先于上文简写）
+
+ADR-012 Proposed。附录 A 的 actor 枚举未表达 §6 与 INV-01 的组合限制。候选 0.1 首次勘误保留字段、枚举与既有语义，拒绝只靠 UI 限制的方案。automation 只能留下 reject/request_changes 建议，不能替换、撤销、豁免或改变任何门。若发现旧自动化特权记录，隔离并重新人审，不能转换成人类记录。Schema 不能证明身份。未来应用须从可信会话派生身份，拒绝机器账户提交人审，检查项目权限及目标闭包，禁止导入决定作为授权。失败时关闭审批入口。01B 以伪造 human、机器令牌与真实审核员对照验证。
+
+### 01A HTTP 资源契约 0.1
+
+web.schema.json 描述规范化请求，独立于 api-commands。method 取自 HTTP，project_id 仅从路径提取。GET /projects 使用 cursor、limit（默认 20），返回 {items: Project[], next_cursor: string|null}，按 created_at、project_id 排序且只列授权未归档项目。GET /projects/{id} 返回 Project。POST /projects 请求体仅 name、target，201 返回 Project，初版 row_version=0。PATCH /projects/{id} 仅 name、expected_row_version，200 返回递增版本的 Project。DELETE 同路径以强 If-Match 数字引号值映射 expected_row_version，无 body，归档成功 204，保留历史。查询及写回 Project 提供版本 ETag。禁止重复来源及额外字段。所有路径需认证，读限成员，创建限有创建权的主体，改名归档限项目管理员。写入要求 CSRF 和幂等键，创建键按主体和集合隔离。401 未认证，403 无权，404 不存在，409 版本冲突，422 非法输入，错误沿用实施规范 §5.1。
+
+### 尚未机器化的边界与验收
+
+|边界|目标阶段|运行验收（均未执行）|
+|---|---|---|
+|本地启动配置、探针与能力查询|01A|端口范围 1–65535，默认回环，拒绝公网绑定和不可写目录。GET /health 返回 200 {alive:true}，/ready 返回 {ready:boolean, blockers:string[]}，库或存储失效 503。/capabilities 返回工具可用性及脱敏原因，缺 Blender 不阻塞项目 CRUD|
+|会话与项目响应|01A|浏览器持久化增改归档，重启后按权限分页，跨项目拒绝，重放同键不重复创建，旧版本拒写|
+|本地存储 stage/commit|01B|发送摘要和长度，返回暂存 ID，断传不可见，篡改隔离，重复提交同摘要复用回执|
+|云配置与 readiness|07|逐项移除 TLS、鉴权、持久本地盘或配额，拒启或 503，不暴露 Worker|
+|远程 claim/heartbeat/result/cancel|07 可选混合扩展启用前|按上文令牌协议模拟断线重领，旧 fence 与取消后回传均拒绝，验证无入站端口；未验收保持关闭|
+|对象存储|未来适配器启用前|并发条件创建只产生一个 manifest，断传恢复后逐文件验摘要|
+
+V0.2 只替换部署、交付与阶段划分。01A 真实项目功能，01B 真实模型闭环，07 云验收，08 可选组装。保留 V0.1 七门流程、精确目标人审和不可变发布。PR #1 先合入 main，再检查 #2 与 main 的差异及基线提交关系，确认无重复变更后调整 base 并复测。

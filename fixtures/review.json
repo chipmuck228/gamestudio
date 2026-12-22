@@ -1,0 +1,11 @@
+[
+ ["human","approve",[],true],
+ ["human","revoke",[],true],
+ ["human","approve",["lighting"],true],
+ ["automation","request_changes",[],true],
+ ["automation","reject",[],true],
+ ["automation","approve",[],false],
+ ["automation","revoke",[],false],
+ ["automation","request_changes",["lighting"],false],
+ ["automation","reject",["lighting"],false]
+]
