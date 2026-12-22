@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, mkdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
+
 const root = mkdtempSync(tmpdir() + "/studio-");
 const env = {
   ...process.env,
@@ -21,7 +22,9 @@ const browser = await chromium.launch({
 const p = await browser.newPage({ viewport: { width: 1440, height: 920 } });
 p.setDefaultTimeout(10000);
 const click = (name) => p.getByRole("button", { name, exact: true }).click();
-const title = (name) => p.getByRole("heading", { name, exact: true }).waitFor();
+const title = (name) =>
+  p.getByRole("heading", { name, exact: true }).first().waitFor();
+const chip = (text) => p.locator(".style-chip").filter({ hasText: text });
 const shot = (name) =>
   process.env.SCREENSHOTS &&
   p.screenshot({ path: "docs/phases/screens/" + name + ".png" });
@@ -41,7 +44,11 @@ try {
   await click("新建项目");
   await p.locator("input").fill("Sakura Town · S1");
   await p.locator("form button.primary").click();
-  await title("Sakura Town · S1");
+  await title("你的游戏是什么样的？");
+  await shot("style-empty");
+  console.log("new project guides into style workspace OK");
+  await click("全部项目");
+
   const calls = [];
   p.on("request", (req) => {
     if (req.url().includes("/api/v1/projects/")) calls.push(req.url());
@@ -49,50 +56,53 @@ try {
   for (let i = 0; i < 3; i++) {
     calls.length = 0;
     await click("风格建议");
-    await title("美术风格");
+    await title("你的游戏是什么样的？");
     assert.equal(await p.locator(".direction").count(), 1);
     assert.equal(await p.locator(".pilot").count(), 0);
     assert.equal(calls.length, 1);
     assert.ok(calls[0].endsWith("/styles"));
     if (i === 2) break;
     await click("资产提取");
-    await title("P05 · 红色自动售货机");
-    assert.equal(await p.locator(".direction").count(), 0);
-    assert.equal(await p.locator(".pilot").count(), 1);
+    await title("资产提取");
+    assert.equal(await p.locator(".stage-empty").count(), 1);
+    assert.equal(await p.locator(".pilot").count(), 0);
     if (i === 1) {
       await p.reload();
       await title("Sakura Town · S1");
     }
   }
-  console.log("exclusive routing OK");
+  console.log("exclusive routing and independent stage pages OK");
+
+  await click("手工创建风格");
   await p.getByLabel("风格名称").fill("春日");
-  await p.getByLabel("美术方向").fill("樱花与暖色街道");
-  await click("保存草稿");
-  await click("春日 · #1");
-  await p.getByLabel("色彩0").fill("#fbcabc");
+  await p.getByLabel("美术方向概述").fill("樱花与暖色街道");
+  await click("保存为新修订");
+  await chip("春日").first().waitFor();
+  await chip("春日").last().click();
+  await p.getByText("高级设置 · 性能预算").click();
   await p.getByLabel("三角面", { exact: true }).fill("2000");
-  await click("保存草稿");
-  await click("春日 · #2");
+  await click("保存为新修订");
+  await chip("春日").nth(1).waitFor();
+  await chip("春日").last().click();
   p.on("dialog", (d) => d.accept());
-  await p.getByPlaceholder("审核理由").fill("确认性能预算与来源");
+  await p.locator(".review-box input").fill("确认性能预算与来源");
   await click("批准此版本");
-  await click("设为项目风格");
-  const current = () => p.getByText("当前生效 · 春日").waitFor();
-  await current();
+  await click("选用为项目风格");
+  await p.locator(".tag", { hasText: "当前生效" }).first().waitFor();
   await p.reload();
   script("stop");
   script("start");
   await pair();
   await title("Sakura Town · S1");
   await click("风格建议");
-  await current();
-  await click("春日 · #2");
+  await p.locator(".tag", { hasText: "当前生效" }).first().waitFor();
   await shot("style-manual");
   console.log("manual revision approval selection restart OK");
+
   if (process.env.STYLE_TEST === "1") {
-    const suggest = async () => {
-      await p.getByLabel("创意简报").fill("春日小镇，正交镜头");
-      await click("请求风格建议");
+    const generate = async () => {
+      await p.getByLabel("生成建议简报").fill("春日小镇，正交镜头");
+      await click("生成建议");
     };
     let requests = 0;
     await p.route("**/styles/suggest", async (route) => {
@@ -100,7 +110,7 @@ try {
       await route.fetch();
       await route.abort("connectionreset");
     });
-    await suggest();
+    await generate();
     await p.getByText(/已登记 ·/).waitFor();
     await p.reload();
     await title("Sakura Town · S1");
@@ -108,26 +118,28 @@ try {
     await p.getByText(/已登记 ·/).waitFor();
     assert.equal(requests, 1);
     assert.ok(
-      await p.getByRole("button", { name: "请求风格建议" }).isDisabled(),
+      await p.getByRole("button", { name: "生成建议" }).isDisabled(),
     );
     await p.unroute("**/styles/suggest");
     await click("放弃本地记录");
     console.log("lost response reconciled after reload without replay");
-    await click("Synthetic · 春光 · #4");
+
+    await generate();
+    await chip("Synthetic · 春光").first().waitFor();
+    await chip("Synthetic · 春光").last().click();
+    await shot("style-synthetic-proposal");
     await p.getByLabel("风格名称").fill("新春");
-    await click("保存草稿");
-    await click("新春 · #5");
-    await p.getByPlaceholder("审核理由").fill("测试确认");
+    await click("保存为新修订");
+    await chip("新春").last().click();
+    await p.locator(".review-box input").fill("测试确认");
     await click("批准此版本");
-    await p.getByRole("button", { name: "设为项目风格" }).waitFor();
-    await suggest();
-    await click("Synthetic · 春光 · #7");
-    await current();
-    await click("新春 · #5");
-    await p.getByRole("button", { name: "设为项目风格" }).waitFor();
+    await click("选用为项目风格");
+    await p.locator(".tag", { hasText: "当前生效" }).first().waitFor();
+    await generate();
+    await chip("Synthetic · 春光").last().waitFor();
     await shot("style-synthetic");
     console.log(
-      "synthetic draft edit approval and independent second draft OK",
+      "synthetic generate edit approve select and independent second draft OK",
     );
   }
 } finally {

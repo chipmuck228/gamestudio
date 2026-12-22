@@ -1,5 +1,5 @@
 from packages.pipeline import style_jobs
-from packages.providers.style import enabled, reason, policy
+from packages.providers.style import enabled, reason, policy, mode, hint
 import json
 from fastapi import Request, Header
 from packages.domain.styles import snapshot, mutate
@@ -36,7 +36,7 @@ def attach(app, store):
                     for j in items
                 ],
                 enabled=enabled(), pricing=policy(),risk=style_jobs.risk(items),
-                provider=reason(),
+                provider=reason(), mode=mode(), hint=hint(),
             )
 
     @app.post(base + "/{path}")

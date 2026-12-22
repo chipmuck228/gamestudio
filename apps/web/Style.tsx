@@ -35,6 +35,7 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
     [busy, wait] = useState(false);
   const [brief, typeBrief] = useState(""),
     [compare, against] = useState("");
+  const [drafting, setDrafting] = useState(false);
   const generation = useRef(0);
   const slot = "style-mutation:" + pid;
   const [pending, remember] = useState<any>(() =>
@@ -67,6 +68,7 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
     pick(x?.ref ?? null);
     edit(x?.record.payload ?? blank());
     note("");
+    setDrafting(x === undefined);
   }
   async function load(savedId?: string) {
     const g = ++generation.current;
@@ -212,17 +214,57 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
   const versions = s.history.filter((x: any) => x.ref.kind === "style_profile");
   const other = versions.find((x: any) => x.ref.revision_id === compare)?.record
     .payload;
+  const modeLabel: Record<string, string> = {
+    manual: "Manual · 手工创作",
+    synthetic: "Synthetic · 合成测试",
+    openai_disabled: "OpenAI 未启用",
+    openai_enabled: "OpenAI 已启用",
+  };
+  const canGenerate = s.enabled;
+  const showEmpty = versions.length === 0 && !drafting;
+  const statusOf = (x: any) => {
+    if (x.ref.revision_id === s.current?.revision_id) return "当前生效";
+    if (s.reviews[x.ref.entity_id]?.decision === "approve") return "已批准";
+    if (s.heads[x.ref.entity_id]?.revision_id !== x.ref.revision_id)
+      return "历史版本";
+    return "草稿";
+  };
+  function suggest() {
+    let authorization = "";
+    if (s.pricing) {
+      if (
+        !confirm(
+          "同意发送简报至 OpenAI，本次预计预留 USD " +
+            s.pricing.single / 1e9 +
+            "（实际费用以供应商账单为准）。" +
+            (s.risk.length
+              ? "已有结果未知的请求，可能重复收费。确认按新任务发送？"
+              : "确认付费？"),
+        )
+      )
+        return;
+      authorization = [
+        "paid",
+        s.version,
+        s.pricing.version,
+        s.risk.join(","),
+      ].join(":");
+    }
+    send(
+      "suggest",
+      "suggest_style",
+      { brief, source_artifacts: [] },
+      authorization,
+    );
+  }
   return (
-    <div className="direction">
-      <h2>美术风格</h2>
-      <p>
-        当前生效 ·{" "}
-        {s.history.find(
-          (x: any) => x.ref.revision_id === s.current?.revision_id,
-        )?.record.payload.name ?? "尚未选定或需重新批准"}
-      </p>
+    <div className="direction product">
+      <div className="modebar">
+        <b>{modeLabel[s.mode] || "未知模式"}</b>
+        <span>{s.hint}</span>
+      </div>
       {err && (
-        <p role="alert">
+        <p role="alert" className="error">
           {err}{" "}
           <button onClick={() => load().catch((e) => error(e.message))}>
             重新读取
@@ -230,16 +272,10 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
         </p>
       )}
       {pending && !busy && (
-        <section>
+        <section className="pending-card">
           <h3>未决操作 · {pending.command}</h3>
-          <p>
-            {pending.pid} · {pending.target?.revision_id || pending.version} ·{" "}
-            {pending.digest}
-          </p>
           <p>{verified}</p>
-          <button
-            onClick={() => reconcile(pending).catch((e) => error(e.message))}
-          >
+          <button onClick={() => reconcile(pending).catch((e) => error(e.message))}>
             核对服务器
           </button>
           <button
@@ -259,450 +295,335 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
           </button>
         </section>
       )}
-      <fieldset disabled={busy || !!pending}>
-        <details open={s.enabled}>
-          <summary>创意简报 · {s.provider}</summary>
+      {showEmpty ? (
+        <section className="creative-empty">
+          <p className="kicker">第 1 步 · 定义美术方向</p>
+          <h2>你的游戏是什么样的？</h2>
+          <p>
+            用自然语言描述题材、镜头、比例、色彩与禁用元素，我会据此生成可编辑的美术方案。
+          </p>
           <textarea
+            className="brief"
             aria-label="创意简报"
-            placeholder="游戏类型、构图、镜头、比例、预算与禁用元素…"
+            placeholder="例如：春日小镇的温馨 RPG，正交镜头，人物三头身，暖色街道，避免商标与复杂有机造型…"
             value={brief}
             onChange={(e) => typeBrief(e.target.value)}
           />
-          <button
-            className="primary"
-            disabled={!s.enabled || !brief.trim()}
-            onClick={() => {
-              let authorization = "";
-              if (s.pricing) {
-                if (
-                  !confirm(
-                    "同意发送简报至 OpenAI，本次预计预留 USD " +
-                      s.pricing.single / 1e9 +
-                      "（实际费用以供应商账单为准）。" +
-                      (s.risk.length
-                        ? "已有结果未知的请求，可能重复收费。确认按新任务发送？"
-                        : "确认付费？"),
-                  )
-                )
-                  return;
-                authorization = [
-                  "paid",
-                  s.version,
-                  s.pricing.version,
-                  s.risk.join(","),
-                ].join(":");
-              }
-              send(
-                "suggest",
-                "suggest_style",
-                { brief, source_artifacts: [] },
-                authorization,
-              );
-            }}
-          >
-            请求风格建议
-          </button>
-          {s.pricing ? (
-            <p>
-              {s.pricing.model} · USD · 项目上限 {s.pricing.project / 1e9} ·
-              费率 {s.pricing.version}
-            </p>
-          ) : (
-            s.enabled && (
-              <p>
-                测试数据 · 已用 {s.jobs.length}/20 次 · 同时占用上限 2 · 不联网
-              </p>
-            )
-          )}
-          {s.jobs.map((j: any) => {
-            const r = j.record,
-              a = r.attempts.at(-1);
-            const actions: Record<string, string[]> = {
-              queued: ["pause", "cancel"],
-              paused: ["resume", "cancel"],
-              unknown_outcome: ["reconcile"],
-              budget_breach: ["acknowledge"],
-            };
-            return (
-              <details key={r.job_id}>
-                <summary>
-                  {j.provider} · {r.status} ·{" "}
-                  {j.rates
-                    ? "Usage 估算 USD " +
-                      (j.estimated_cost === null
-                        ? "未知"
-                        : j.estimated_cost / 1e9) +
-                      " · " +
-                      j.billing
-                    : j.actual === null
-                      ? "费用待核对"
-                      : "费用 0"}{" "}
-                  · {r.created_at}
-                </summary>
-                <p>
-                  {j.model} · {r.job_id} · {a?.provider_request_id} ·{" "}
-                  {j.rates
-                    ? r.status === "budget_breach"
-                      ? "异常估算 USD " +
-                        j.estimated_cost / 1e9 +
-                        " · 超过预留 " +
-                        j.breach?.maximum / 1e9 +
-                        " · " +
-                        j.client_id
-                      : j.hold
-                        ? "未知占用 USD " +
-                        j.hold / 1e9 +
-                        " · 账单未核对 · " +
-                        j.client_id
-                      : "预留 USD " +
-                        j.reserved / 1e9 +
-                        " · 账单未核对 · " +
-                        j.client_id
-                    : j.reserved + " 测试额度"}
-                </p>
-                <p>提示词 SHA-256 · {j.digest}</p>
-                {a && (
-                  <p>
-                    耗时{" "}
-                    {Math.round(
-                      ((a.finished_at
-                        ? Date.parse(a.finished_at)
-                        : Date.now()) -
-                        Date.parse(a.started_at)) /
-                        1000,
-                    )}{" "}
-                    秒
-                  </p>
-                )}
-                {j.audit.map((row: string[], i: number) => (
-                  <p key={i}>{row.join(" · ")}</p>
-                ))}
-                {r.status === "unknown_outcome" && (
-                  <p>
-                    结果未知，保留占用，不自动重发。仅已存可验证回执可核账。
-                  </p>
-                )}
-                {r.status === "budget_breach" && (
-                  <p>
-                    预算异常，已阻断本项目新的收费请求。请人工核对后再确认处理。
-                  </p>
-                )}
-                {actions[r.status]?.map((action) => (
-                  <button
-                    key={action}
-                    onClick={() =>
-                      send("action", "job_action", {
-                        job_id: r.job_id,
-                        action,
-                        reason: action,
-                        expected_row_version: r.row_version,
-                        rerun_nonce: null,
-                        evidence_refs: [],
-                      })
-                    }
-                  >
-                    {action}
-                  </button>
-                ))}
-              </details>
-            );
-          })}
-        </details>
-        <div>
-          <button onClick={() => open()}>＋ 新方向</button>
-          {s.history.map(
-            (x: any, i: number) =>
-              x.ref.kind === "style_profile" && (
-                <button key={i} onClick={() => open(x)}>
-                  {x.record.payload.name} · #{i + 1}
-                </button>
-              ),
-          )}
-        </div>
-        {ref && (
-          <p>
-            {s.jobs.find(
-              (j: any) =>
-                j.record.output_refs[0]?.revision_id === ref.revision_id,
-            )?.provider ?? "人工编辑"}{" "}
-            · {original.record.created_at} ·{" "}
-            {old ? "历史" : s.reviews[ref.entity_id]?.decision ?? "草稿"}
-          </p>
-        )}
-        <label>
-          比较版本
-          <select value={compare} onChange={(e) => against(e.target.value)}>
-            <option value="">不比较</option>
-            {versions.map((x: any) => (
-              <option key={x.ref.revision_id} value={x.ref.revision_id}>
-                {x.record.payload.name} · {x.record.created_at}
-              </option>
-            ))}
-          </select>
-        </label>
-        {other &&
-          Object.entries(d).map(
-            ([k, v]) =>
-              JSON.stringify(v) !== JSON.stringify(other[k]) && (
-                <p key={k}>
-                  {k} · {JSON.stringify(other[k])} → {JSON.stringify(v)}
-                </p>
-              ),
-          )}
-        <fieldset disabled={!!old}>
-          <label>
-            风格名称
-            <input
-              value={d.name}
-              onChange={(e) => patch({ name: e.target.value })}
-            />
-          </label>
-          <label>
-            美术方向
-            <textarea
-              value={d.art_direction}
-              onChange={(e) => patch({ art_direction: e.target.value })}
-            />
-          </label>
-          <div className="swatches">
-            {d.palette.map((c, i) => (
-              <label key={i}>
-                <input
-                  aria-label={"色彩" + i}
-                  type="color"
-                  value={c}
-                  onChange={(e) =>
-                    patch({
-                      palette: d.palette.map((v, j) =>
-                        i === j ? e.target.value : v,
-                      ),
-                    })
-                  }
-                />
-                {c}
-              </label>
-            ))}
+          <div className="creative-actions">
+            <button
+              className="primary"
+              disabled={!canGenerate || !brief.trim()}
+              onClick={suggest}
+            >
+              生成风格建议
+            </button>
+            <button onClick={() => open()}>手工创建风格</button>
           </div>
-          <button
-            disabled={d.palette.length >= 24}
-            onClick={() => patch({ palette: [...d.palette, "#ffffff"] })}
-          >
-            ＋ 色彩
-          </button>
-          <button
-            disabled={d.palette.length === 1}
-            onClick={() => patch({ palette: d.palette.slice(0, -1) })}
-          >
-            移除末色
-          </button>
-          <div className="strip">
-            <label>
-              几何
-              <input
-                value={d.geometry_style}
-                onChange={(e) => patch({ geometry_style: e.target.value })}
-              />
-            </label>
-            <label>
-              材质
-              <input
-                value={d.material_style}
-                onChange={(e) => patch({ material_style: e.target.value })}
-              />
-            </label>
-            <label>
-              头身
-              <input
-                type="number"
-                value={d.character_heads ?? ""}
-                onChange={(e) =>
-                  patch({
-                    character_heads: e.target.value ? +e.target.value : null,
-                  })
+          <p className="mode-note">{s.hint}</p>
+        </section>
+      ) : (
+        <div className="style-layout">
+          <aside className="style-list">
+            <div className="style-list-head">
+              <button className="primary" onClick={() => open()}>
+                ＋ 新方向
+              </button>
+              {canGenerate && (
+                <button disabled={!brief.trim()} onClick={suggest}>
+                  生成建议
+                </button>
+              )}
+              {canGenerate && (
+                <input
+                  aria-label="生成建议简报"
+                  placeholder="生成建议的简短描述"
+                  value={brief}
+                  onChange={(e) => typeBrief(e.target.value)}
+                />
+              )}
+            </div>
+            {versions.map((x: any, i: number) => (
+              <button
+                key={x.ref.revision_id}
+                className={
+                  "style-chip" + (x.ref.revision_id === ref?.revision_id ? " on" : "")
                 }
-              />
-            </label>
-            <label>
-              投影
-              <select
-                value={d.camera.projection}
-                onChange={(e) =>
-                  patch({ camera: { ...d.camera, projection: e.target.value } })
-                }
+                onClick={() => open(x)}
               >
-                <option>orthographic</option>
-                <option>perspective</option>
-              </select>
-            </label>
-            {(["pitch_degrees", "yaw_degrees"] as const).map((k, i) => (
-              <label key={k}>
-                {i ? "水平" : "俯视"} °
-                <input
-                  type="number"
-                  value={d.camera[k]}
-                  onChange={(e) =>
-                    patch({ camera: { ...d.camera, [k]: +e.target.value } })
-                  }
-                />
-              </label>
-            ))}
-          </div>
-          <label>
-            负约束 · 每行一项
-            <textarea
-              value={d.negative_constraints.join("\n")}
-              onChange={(e) =>
-                patch({ negative_constraints: e.target.value.split("\n") })
-              }
-            />
-          </label>
-          <h3>性能预算 · Godot 4 / m</h3>
-          {d.budgets.map((b, i) => {
-            const update = (x: Partial<typeof b>) =>
-              patch({
-                budgets: d.budgets.map((a, j) =>
-                  i === j ? { ...b, ...x } : a,
-                ),
-              });
-            return (
-              <div className="strip" key={i}>
-                <select
-                  value={b.category}
-                  onChange={(e) => update({ category: e.target.value })}
-                >
-                  {categories.map((c) => (
-                    <option key={c}>{c}</option>
+                <b>{x.record.payload.name}</b>
+                <span className={"tag " + statusOf(x)}>{statusOf(x)}</span>
+                <div className="mini-swatches">
+                  {x.record.payload.palette.map((c: string) => (
+                    <i key={c} style={{ background: c }} />
                   ))}
-                </select>
-                <label>
-                  三角面
-                  <input
-                    type="number"
-                    value={b.max_triangles}
-                    onChange={(e) => update({ max_triangles: +e.target.value })}
-                  />
-                </label>
-                <label>
-                  贴图边长
-                  <input
-                    type="number"
-                    value={b.max_texture_edge}
-                    onChange={(e) =>
-                      update({ max_texture_edge: +e.target.value })
-                    }
-                  />
-                </label>
-                <label>
-                  LOD
-                  <input
-                    type="checkbox"
-                    checked={b.lod_required}
-                    onChange={(e) => update({ lod_required: e.target.checked })}
-                  />
-                </label>
-                <button
-                  disabled={d.budgets.length === 1}
-                  onClick={() =>
-                    patch({ budgets: d.budgets.filter((_, j) => j !== i) })
-                  }
-                >
-                  移除
-                </button>
-              </div>
-            );
-          })}
-          <button
-            disabled={d.budgets.length >= 8}
-            onClick={() =>
-              patch({
-                budgets: [
-                  ...d.budgets,
-                  {
-                    ...d.budgets[0],
-                    category: categories.find(
-                      (c) => !d.budgets.some((b) => b.category === c),
-                    )!,
-                  },
-                ],
-              })
-            }
-          >
-            ＋ 分类
-          </button>
-          <button
-            className="primary"
-            disabled={!d.name || !d.art_direction}
-            onClick={() =>
-              send("records", "new_revision", {
-                ...version,
-                kind: "style_profile",
-                base_ref: ref,
-                entity_id: ref?.entity_id ?? null,
-                input_refs: [],
-                payload: d,
-              })
-            }
-          >
-            保存草稿
-          </button>
-        </fieldset>
-        {ref && (
-          <>
-            <small>
-              {old ? "只读历史" : "当前修订"} · {ref.content_sha256}
-            </small>
-            {s.history
-              .filter(
-                (x: any) =>
-                  x.record.payload.target?.revision_id === ref.revision_id,
-              )
-              .map((x: any) => (
-                <p key={x.ref.revision_id}>
-                  {x.record.payload.decision} · {x.record.payload.actor_id} ·{" "}
-                  {x.record.payload.reason} · {x.record.created_at}
-                </p>
-              ))}
-            {!old && !dirty && (
+                </div>
+              </button>
+            ))}
+          </aside>
+          <div className="style-editor">
+            {ref || drafting ? (
               <>
-                <input
-                  placeholder="审核理由"
-                  value={reason}
-                  onChange={(e) => note(e.target.value)}
-                />
-                {Object.entries(
-                  approved
-                    ? { revoke: "撤销批准" }
-                    : {
-                        approve: "批准此版本",
-                        reject: "拒绝",
-                        request_changes: "退回",
-                      },
-                ).map(([k, v]) => (
+                <div className="editor-head">
+                  <div>
+                    <p className="kicker">
+                      {drafting ? "新草稿" : statusOf(original)}
+                    </p>
+                    <h2>{d.name || "未命名风格"}</h2>
+                  </div>
+                  {old ? (
+                    <span className="tag 历史版本">只读历史</span>
+                  ) : (
+                    <span className="tag 草稿">
+                      {dirty ? "已修改" : "草稿"}
+                    </span>
+                  )}
+                </div>
+                <fieldset disabled={!!old}>
+                  <label>
+                    风格名称
+                    <input
+                      value={d.name}
+                      onChange={(e) => patch({ name: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    美术方向概述
+                    <textarea
+                      value={d.art_direction}
+                      onChange={(e) => patch({ art_direction: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    色板
+                    <div className="swatches">
+                      {d.palette.map((c, i) => (
+                        <label key={i}>
+                          <input
+                            aria-label={"色彩" + i}
+                            type="color"
+                            value={c}
+                            onChange={(e) =>
+                              patch({
+                                palette: d.palette.map((v, j) =>
+                                  i === j ? e.target.value : v,
+                                ),
+                              })
+                            }
+                          />
+                          <span>{c}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </label>
+                  <div className="strip">
+                    <label>
+                      人物比例 · 头身
+                      <input
+                        type="number"
+                        value={d.character_heads ?? ""}
+                        onChange={(e) =>
+                          patch({
+                            character_heads: e.target.value
+                              ? +e.target.value
+                              : null,
+                          })
+                        }
+                      />
+                    </label>
+                    <label>
+                      镜头投影
+                      <select
+                        value={d.camera.projection}
+                        onChange={(e) =>
+                          patch({
+                            camera: { ...d.camera, projection: e.target.value },
+                          })
+                        }
+                      >
+                        <option>orthographic</option>
+                        <option>perspective</option>
+                      </select>
+                    </label>
+                    {(["pitch_degrees", "yaw_degrees"] as const).map((k, i) => (
+                      <label key={k}>
+                        {i ? "水平" : "俯视"} °
+                        <input
+                          type="number"
+                          value={d.camera[k]}
+                          onChange={(e) =>
+                            patch({
+                              camera: { ...d.camera, [k]: +e.target.value },
+                            })
+                          }
+                        />
+                      </label>
+                    ))}
+                  </div>
+                  <div className="strip">
+                    <label>
+                      几何语言
+                      <input
+                        value={d.geometry_style}
+                        onChange={(e) =>
+                          patch({ geometry_style: e.target.value })
+                        }
+                      />
+                    </label>
+                    <label>
+                      材质表现
+                      <input
+                        value={d.material_style}
+                        onChange={(e) =>
+                          patch({ material_style: e.target.value })
+                        }
+                      />
+                    </label>
+                  </div>
+                  <label>
+                    负约束 · 每行一项
+                    <textarea
+                      value={d.negative_constraints.join("\n")}
+                      onChange={(e) =>
+                        patch({
+                          negative_constraints: e.target.value.split("\n"),
+                        })
+                      }
+                    />
+                  </label>
+                  <details className="advanced">
+                    <summary>高级设置 · 性能预算</summary>
+                    {d.budgets.map((b, i) => {
+                      const update = (x: Partial<typeof b>) =>
+                        patch({
+                          budgets: d.budgets.map((a, j) =>
+                            i === j ? { ...b, ...x } : a,
+                          ),
+                        });
+                      return (
+                        <div className="strip" key={i}>
+                          <select
+                            value={b.category}
+                            onChange={(e) =>
+                              update({ category: e.target.value })
+                            }
+                          >
+                            {categories.map((c) => (
+                              <option key={c}>{c}</option>
+                            ))}
+                          </select>
+                          <label>
+                            三角面
+                            <input
+                              type="number"
+                              value={b.max_triangles}
+                              onChange={(e) =>
+                                update({ max_triangles: +e.target.value })
+                              }
+                            />
+                          </label>
+                          <label>
+                            贴图边长
+                            <input
+                              type="number"
+                              value={b.max_texture_edge}
+                              onChange={(e) =>
+                                update({ max_texture_edge: +e.target.value })
+                              }
+                            />
+                          </label>
+                          <label>
+                            LOD
+                            <input
+                              type="checkbox"
+                              checked={b.lod_required}
+                              onChange={(e) =>
+                                update({ lod_required: e.target.checked })
+                              }
+                            />
+                          </label>
+                        </div>
+                      );
+                    })}
+                  </details>
                   <button
-                    disabled={!reason.trim()}
-                    key={k}
-                    onClick={() => review(k)}
-                  >
-                    {v}
-                  </button>
-                ))}
-                {approved && (
-                  <button
+                    className="primary"
+                    disabled={!d.name || !d.art_direction}
                     onClick={() =>
-                      send("select", "select_style", {
+                      send("records", "new_revision", {
                         ...version,
-                        target_ref: ref,
+                        kind: "style_profile",
+                        base_ref: ref,
+                        entity_id: ref?.entity_id ?? null,
+                        input_refs: [],
+                        payload: d,
                       })
                     }
                   >
-                    设为项目风格
+                    保存为新修订
                   </button>
+                </fieldset>
+                {ref && !old && !dirty && (
+                  <div className="review-box">
+                    <label>
+                      审核理由
+                      <input
+                        placeholder="说明为何采用或退回这个方向"
+                        value={reason}
+                        onChange={(e) => note(e.target.value)}
+                      />
+                    </label>
+                    {Object.entries(
+                      approved
+                        ? { revoke: "撤销批准" }
+                        : {
+                            approve: "批准此版本",
+                            reject: "拒绝",
+                            request_changes: "退回修改",
+                          },
+                    ).map(([k, v]) => (
+                      <button
+                        disabled={!reason.trim()}
+                        key={k}
+                        onClick={() => review(k)}
+                      >
+                        {v}
+                      </button>
+                    ))}
+                    {approved && (
+                      <button
+                        className="primary"
+                        onClick={() =>
+                          send("select", "select_style", {
+                            ...version,
+                            target_ref: ref,
+                          })
+                        }
+                      >
+                        选用为项目风格
+                      </button>
+                    )}
+                  </div>
                 )}
+                {s.history
+                  .filter(
+                    (x: any) =>
+                      x.record.payload.target?.revision_id === ref.revision_id,
+                  )
+                  .map((x: any) => (
+                    <p className="audit-line" key={x.ref.revision_id}>
+                      {x.record.payload.decision} · {x.record.payload.reason}
+                    </p>
+                  ))}
               </>
+            ) : (
+              <section className="stage-empty">
+                <h2>选择或创建一个美术方向</h2>
+                <p>左侧是已保存的方向，点击即可查看与编辑。</p>
+              </section>
             )}
-          </>
-        )}
-      </fieldset>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -21,7 +21,8 @@ const browser = await chromium.launch({
 const p = await browser.newPage({ viewport: { width: 1440, height: 920 } });
 p.setDefaultTimeout(30000);
 const click = (name) => p.getByRole("button", { name, exact: true }).click();
-const title = (name) => p.getByRole("heading", { name, exact: true }).waitFor();
+const title = (name) =>
+  p.getByRole("heading", { name, exact: true }).first().waitFor();
 const shot = (name) =>
   process.env.SCREENSHOTS &&
   p.screenshot({ path: "docs/phases/screens/" + name + ".png" });
@@ -46,14 +47,19 @@ async function approval(label) {
   await btn.click();
   await btn.waitFor({ state: "hidden" });
 }
+async function openPilot() {
+  await click("环境与设置");
+  await click("打开 P05 Pilot");
+  await title("P05 · 红色自动售货机");
+}
 try {
   script("start");
   await pair();
   await click("新建项目");
   await p.locator("input").fill("P05 · isolated test");
   await p.locator("form button.primary").click();
-  await title("P05 · isolated test");
-  await click("资产提取");
+  await title("风格建议");
+  await openPilot();
   await click("创建 P05 草稿");
   for (const label of ["风格", "场景", "资产清单", "规格", "建模计划"])
     await approval(label);
@@ -121,7 +127,7 @@ try {
   script("start");
   await pair();
   await title("P05 · isolated test");
-  await click("资产库与版本存储");
+  await openPilot();
   await click("正式发布");
   await title("正式资产库");
   await p
@@ -132,7 +138,7 @@ try {
   script("start");
   await pair();
   await title("P05 · isolated test");
-  await click("资产库与版本存储");
+  await openPilot();
   await title("正式资产库");
   console.log("publication survives restart");
 } catch (e) {

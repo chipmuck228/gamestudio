@@ -156,9 +156,18 @@ def build(store, port, coordinator=None):
         return {"ready": not blockers, "blockers": blockers}
 
     @app.get("/capabilities")
-    def tools() -> dict[str, Tool]:
-        from packages.providers.style import enabled,reason
-        return dict(Blender=probe("Blender"),Godot=probe("Godot"),Style=Tool(available=enabled(),path=None,version=None,reason=reason()))
+    def tools():
+        from packages.providers.style import enabled,reason,mode,hint
+        return dict(
+            Blender=probe("Blender"),
+            Godot=probe("Godot"),
+            Style=Tool(available=enabled(),path=None,version=mode(),reason=reason()),
+        )
+
+    @app.get("/style/mode")
+    def style_mode():
+        from packages.providers.style import mode,hint
+        return {"mode": mode(), "hint": hint()}
 
     @app.get("/projects")
     def projects(

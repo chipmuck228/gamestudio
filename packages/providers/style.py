@@ -77,6 +77,25 @@ def enabled():
     return bool(policy()) or (os.getenv("STYLE_PROVIDER")=="synthetic" and os.getenv("STYLE_TEST")=="1")
 
 
+def mode():
+    if policy():
+        return "openai_enabled"
+    if os.getenv("STYLE_PROVIDER") == "synthetic" and os.getenv("STYLE_TEST") == "1":
+        return "synthetic"
+    if os.getenv("STYLE_PROVIDER") == "openai":
+        return "openai_disabled"
+    return "manual"
+
+
+def hint():
+    return {
+        "manual": "手工创作模式。运行 scripts/stop.sh 后设置 STYLE_PROVIDER=synthetic STYLE_TEST=1 再启动，可切换为合成测试模式。",
+        "synthetic": "合成测试模式：使用预设测试数据，不产生费用，不代表真实 AI 理解。",
+        "openai_disabled": "真实 AI 尚未启用：需在服务端设置 STYLE_PROVIDER=openai、STYLE_PAID=yes、STYLE_API_KEY 与已核实的 STYLE_PRICING。",
+        "openai_enabled": "真实 AI 已启用，但仍须通过授权与预算门禁后才发送请求。",
+    }.get(mode(), "未知运行模式")
+
+
 def reason():
     if policy():
         return "OpenAI · 标准 USD 费率"
