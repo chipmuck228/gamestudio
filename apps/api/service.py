@@ -1,3 +1,5 @@
+from packages.domain.styles import snapshot
+from packages.pipeline import style_jobs
 import json
 from dataclasses import asdict
 from packages.domain.project import Project, Fault
@@ -15,7 +17,7 @@ def get(db, actor, pid, write=False):
         raise Fault(403, "forbidden")
     if row["archived"]:
         raise Fault(404, "archived")
-    return Project(*tuple(row)[:4])
+    return Project(*tuple(row)[:4],style_head=snapshot(db,pid)["current"])
 
 
 def page(db, actor, cursor, limit):
@@ -36,7 +38,7 @@ def page(db, actor, cursor, limit):
         (actor, *start, limit + 1),
     ).fetchall()
     return dict(
-        items=[asdict(Project(*r)) for r in rows[:limit]],
+        items=[asdict(Project(*r,style_head=snapshot(db,r[0])["current"])) for r in rows[:limit]],
         next_cursor=rows[limit - 1][0] if len(rows) > limit else None,
     )
 
@@ -75,6 +77,8 @@ def mutate(store, actor, action, token, data, pid=""):
         else:
             old = get(db, actor, pid, True)
             archived = action == "DELETE"
+            if archived and style_jobs.attention(style_jobs.jobs(db, pid)):
+                raise Fault(409, "paid_attention")
             changed = db.execute(
                 """update projects set name=?, archived=?, row_version=row_version+1
                 where project_id=? and row_version=? and archived=0""",

@@ -1,4 +1,7 @@
+import { Style } from "./Style";
 import { Pilot } from "./Pilot";
+import { Overview } from "./Overview";
+import { StageEmpty } from "./Stages";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -62,7 +65,9 @@ function App() {
     [view, setView] = useState(-1);
   const [modal, setModal] = useState(""),
     [name, setName] = useState(""),
-    [tools, setTools] = useState<Record<string, Tool>>(),
+    [tools, setTools] = useState<Record<string, any>>(),
+    [styleMode, setStyleMode] = useState<{ mode: string; hint: string }>(),
+    [styleDirty, setStyleDirty] = useState(false),
     [status, setStatus] = useState("");
   async function api(path: string, op?: Mutation, retry = false) {
     const ticket = generation.current;
@@ -118,6 +123,10 @@ function App() {
         throw Error("本次请求未确认成功，原操作结果未知。请核对后重试。");
       if (data?.error?.code === "key_conflict")
         throw Error("幂等键冲突，请核对项目后开始新操作");
+      if (data?.error?.code === "paid_attention")
+        throw Error(
+          "项目存在需人工处理的收费任务、未知费用或预算异常，请先到风格建议处理后再归档。",
+        );
       if (op && res.status === 409 && op.projectId) {
         setModal("");
         try {
@@ -181,6 +190,12 @@ function App() {
     });
   }, []);
   function navigate(i: number) {
+    if (
+      styleDirty &&
+      i !== view &&
+      !confirm("当前风格有未保存修改，离开将丢弃这些修改。继续？")
+    )
+      return;
     invalidate();
     setView(i);
     setError("");
@@ -189,6 +204,7 @@ function App() {
         setTools(undefined);
         await check();
         setTools(await api("/capabilities"));
+        setStyleMode(await api("/style/mode"));
       });
   }
   function edit(action: string) {
@@ -222,6 +238,7 @@ function App() {
       const result = await api(op.path, op, !!original);
       try {
         await load(result?.project_id ?? null);
+        if (modal === "新建项目") setView(1);
       } catch (e) {
         if (e instanceof TypeError || e instanceof DOMException)
           throw Error("写入已成功，重新读取失败。请刷新页面。");
@@ -304,6 +321,8 @@ function App() {
   const title =
     view === 8
       ? "环境与设置"
+      : view === 9
+        ? "开发验证 · P05 Pilot"
       : view === -1
         ? "我的项目"
         : view === 0
@@ -311,7 +330,7 @@ function App() {
           : stages[view - 1];
   return (
     <>
-      <aside inert={!!modal}>
+      <aside className="app-sidebar" inert={!!modal}>
         {logo}
         <button
           className={view === -1 ? "on" : ""}
@@ -415,6 +434,13 @@ function App() {
           ) : view === 8 ? (
             <>
               <p>本地模式 · {location.origin}</p>
+              {styleMode && (
+                <div className="card mode-card">
+                  <p className="kicker">AI 运行模式</p>
+                  <h3>{styleMode.mode}</h3>
+                  <p>{styleMode.hint}</p>
+                </div>
+              )}
               {blockers && (
                 <>
                   <div className="row">
@@ -456,35 +482,55 @@ function App() {
                   </div>
                 ))}
               <p>路径通过 .env 设置。工具检测仅运行 --version。</p>
+              <section className="card dev-verify">
+                <p className="kicker">开发验证</p>
+                <h3>P05 Pilot</h3>
+                <p>独立 P05 生产、审核、修改与发布闭环，仅供开发验证。</p>
+                <button disabled={!current} onClick={() => navigate(9)}>
+                  打开 P05 Pilot
+                </button>
+              </section>
             </>
           ) : (
             <>
-              <p>
-                {view === 0
-                  ? "项目概览   /   Godot 4   ·   创建于 " +
-                    current?.created_at.slice(0, 10) +
-                    "   ·   修订 " +
-                    current?.row_version
-                  : "生产流程   /   0" + view + "  ·  07"}
-              </p>
-              {view > 0 && current ? (
+              {view !== 9 && (
+                <p>
+                  {view === 0
+                    ? "项目总览   /   Godot 4   ·   创建于 " +
+                      current?.created_at.slice(0, 10) +
+                      "   ·   修订 " +
+                      current?.row_version
+                    : "生产流程   /   0" + view + "  ·  07"}
+                </p>
+              )}
+              {view === 0 && current ? (
+                <Overview
+                  pid={current.project_id}
+                  name={current.name}
+                  created_at={current.created_at}
+                  onContinue={() => navigate(1)}
+                />
+              ) : view === 1 && current ? (
+                <Style
+                  key={"style" + current.project_id}
+                  pid={current.project_id}
+                  csrf={csrf}
+                  onDirty={setStyleDirty}
+                />
+              ) : view === 9 && current ? (
+                <>
+                  <p className="dev-note">
+                    开发验证入口 · P05 数据不参与通用项目资产统计
+                  </p>
                 <Pilot
                   key={current.project_id}
                   pid={current.project_id}
                   csrf={csrf}
-                  stage={view}
+                    stage={3}
                 />
+                </>
               ) : (
-                <section>
-                  <Boxes />
-                  <h2>资产工作区</h2>
-                  <p>选择左侧生产阶段进入 P05 工作台。</p>
-                </section>
-              )}
-              {view === 0 && (
-                <div className="row">
-                  项目 ID<em>{current?.project_id}</em>
-                </div>
+                <StageEmpty index={view} />
               )}
             </>
           )}

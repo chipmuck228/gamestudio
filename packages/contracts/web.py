@@ -21,7 +21,7 @@ class Record(BaseModel):
     name: str
     target: Literal["godot4"]
     created_at: str
-    style_head: None
+    style_head: dict[str,str] | None
     row_version: int
 
 

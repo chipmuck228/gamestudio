@@ -9,7 +9,7 @@ if Path(".env").exists():
     for line in Path(".env").read_text().splitlines():
         if line.strip() and not line.startswith("#"):
             key, value = line.split("=", 1)
-            if key not in ("PORT", "HOST", "DATA_ROOT", "BLENDER_PATH", "GODOT_PATH"):
+            if key not in ("PORT", "HOST", "DATA_ROOT", "BLENDER_PATH", "GODOT_PATH","STYLE_PROVIDER","STYLE_TEST","STYLE_API_KEY","STYLE_PAID","STYLE_MODEL","STYLE_PRICING"):
                 sys.exit("Unknown configuration: " + key)
             os.environ.setdefault(key, value)
 port = int(os.getenv("PORT", "8766"))
@@ -53,6 +53,8 @@ def serve():
     store = Store(root)
     app = build(store, port, owns_lock)
     launch(store)
+    from packages.pipeline import style_jobs
+    style_jobs.launch(store)
     server = uvicorn.Server(uvicorn.Config(app, access_log=False, proxy_headers=False))
     info = dict(pid=os.getpid(), port=port, nonce=secrets.token_hex(16))
 

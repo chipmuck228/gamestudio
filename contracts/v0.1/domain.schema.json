@@ -2052,7 +2052,8 @@
             "succeeded",
             "failed",
             "unknown_outcome",
-            "superseded"
+            "superseded",
+            "budget_breach"
           ]
         },
         "row_version": {

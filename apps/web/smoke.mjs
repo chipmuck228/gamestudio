@@ -20,8 +20,11 @@ const browser = await chromium.launch({
 });
 const p = await browser.newPage({ viewport: { width: 1440, height: 920 } });
 p.setDefaultTimeout(10000);
+p.on("pageerror", (e) => console.log("PAGEERROR", e.message));
+p.on("console", (m) => console.log("CONSOLE", m.type(), m.text()));
 const click = (name) => p.getByRole("button", { name, exact: true }).click();
-const title = (name) => p.getByRole("heading", { name, exact: true }).waitFor();
+const title = (name) =>
+  p.getByRole("heading", { name, exact: true }).first().waitFor();
 const shot = (name) =>
   process.env.SCREENSHOTS &&
   p.screenshot({ path: "docs/phases/screens/" + name + ".png" });
@@ -68,7 +71,8 @@ try {
   await p.reload();
   await p.getByText(/上次写入结果未知/).waitFor();
   await p.locator("form button.primary").click();
-  await title("Sakura Town · 测试");
+  await title("风格建议");
+  await title("你的游戏是什么样的？");
   await click("全部项目");
   await shot("projects");
   assert.equal(attempts.length, 2);
@@ -100,7 +104,14 @@ try {
   ]) {
     await click(name);
     await title(name);
-    await title("P05 · 红色自动售货机");
+    if (name === "风格建议") {
+      await title("你的游戏是什么样的？");
+      assert.equal(await p.locator(".pilot").count(), 0);
+    } else {
+      assert.equal(await p.locator(".stage-empty").count(), 1);
+      assert.equal(await p.locator(".pilot").count(), 0);
+      if (name === "场景参考图") await shot("stage-scene");
+    }
   }
   await click("环境与设置");
   await p.locator(".row").nth(5).waitFor();
@@ -129,7 +140,7 @@ try {
     await click("新建项目");
     await p.locator("input").fill(name);
     await p.locator("form button.primary").click();
-    await title(name);
+    await title("你的游戏是什么样的？");
   }
   await click("全部项目");
   let release, arrived;
@@ -161,7 +172,7 @@ try {
   const select = async (id) => {
     await p.evaluate((id) => localStorage.setItem("project", id), id);
     await p.reload();
-    await p.locator("main").getByText(id, { exact: true }).waitFor();
+    await p.locator("main").getByText(id).first().waitFor();
   };
   const rename = async (name) => {
     await click("重命名");
