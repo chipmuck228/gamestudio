@@ -1066,7 +1066,8 @@
                 "resume",
                 "cancel",
                 "retry",
-                "reconcile"
+                "reconcile",
+                "acknowledge"
               ]
             },
             "reason": {

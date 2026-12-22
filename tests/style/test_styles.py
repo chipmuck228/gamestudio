@@ -190,7 +190,11 @@ class Styles(test_api.unittest.TestCase):
             )
             self.post("action", "job_action", p)
             self.post("action", "job_action", p, 409)
-            self.assertEqual(len(self.read()["heads"]), 1)
+            self.assertEqual(len(self.read()["heads"]), 0)
+            self.assertEqual(self.read()["jobs"][0]["record"]["status"], "failed")
+            self.assertEqual(
+                self.read()["jobs"][0]["record"]["error_code"], "expired_attempt"
+            )
 
     def test_invalid_output(self):
         from packages.providers.style import parse, OpenAI

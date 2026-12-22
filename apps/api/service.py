@@ -1,4 +1,5 @@
 from packages.domain.styles import snapshot
+from packages.pipeline import style_jobs
 import json
 from dataclasses import asdict
 from packages.domain.project import Project, Fault
@@ -76,6 +77,8 @@ def mutate(store, actor, action, token, data, pid=""):
         else:
             old = get(db, actor, pid, True)
             archived = action == "DELETE"
+            if archived and style_jobs.attention(style_jobs.jobs(db, pid)):
+                raise Fault(409, "paid_attention")
             changed = db.execute(
                 """update projects set name=?, archived=?, row_version=row_version+1
                 where project_id=? and row_version=? and archived=0""",

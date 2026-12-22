@@ -70,8 +70,8 @@ class Contracts(unittest.TestCase):
         edges = re.findall(r'^    (\w+) --> (\w+):',doc,re.M)
         states = schemas['domain']['$defs']['BuildJob']['properties']['status']['enum']
         self.assertEqual(set(states),set(sum(edges,())))
-        self.assertEqual(set(states)-{a for a,b in edges},{'succeeded','failed','cancelled','superseded'})
-        self.assertEqual(len(edges),24)
+        self.assertEqual(set(states)-{a for a,b in edges},{'succeeded','failed','cancelled','superseded','budget_breach'})
+        self.assertEqual(len(edges),26)
 
     def test_review(self):
         record = next(r for r in json.loads((F/'domain.json').read_bytes())

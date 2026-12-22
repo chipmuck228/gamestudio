@@ -134,16 +134,26 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
       });
       if (r.status >= 500) throw Error();
       if ([401, 408, 429].includes(r.status)) throw Error();
-      forget(key);
+      let parsed: any;
+      try {
+        parsed = await r.json();
+      } catch {
+        throw Error("响应损坏，已保留未决记录，请核对服务器");
+      }
       if (!r.ok) {
+        const code = parsed?.error?.code;
         error(
-          r.status === 409
-            ? "版本或审批冲突，请核对最新修订"
-            : "未保存，请检查内容与权限",
+          code === "budget_breach"
+            ? "预算异常需人工处理，已阻断新的收费请求"
+            : r.status === 409
+              ? "版本或审批冲突，请核对最新修订"
+              : "未保存，请检查内容与权限",
         );
+        forget(key);
         return;
       }
-      await load((await r.json()).record_ref?.revision_id);
+      forget(key);
+      await load(parsed.record_ref?.revision_id);
     } catch {
       error("请求结果待核对，未自动重发");
       const saved = localStorage.getItem(slot);
@@ -266,9 +276,9 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
               if (s.pricing) {
                 if (
                   !confirm(
-                    "同意发送简报至 OpenAI，每次最多 USD " +
+                    "同意发送简报至 OpenAI，本次预计预留 USD " +
                       s.pricing.single / 1e9 +
-                      "。" +
+                      "（实际费用以供应商账单为准）。" +
                       (s.risk.length
                         ? "已有结果未知的请求，可能重复收费。确认按新任务发送？"
                         : "确认付费？"),
@@ -311,6 +321,7 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
               queued: ["pause", "cancel"],
               paused: ["resume", "cancel"],
               unknown_outcome: ["reconcile"],
+              budget_breach: ["acknowledge"],
             };
             return (
               <details key={r.job_id}>
@@ -331,8 +342,15 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
                 <p>
                   {j.model} · {r.job_id} · {a?.provider_request_id} ·{" "}
                   {j.rates
-                    ? j.hold
-                      ? "未知占用 USD " +
+                    ? r.status === "budget_breach"
+                      ? "异常估算 USD " +
+                        j.estimated_cost / 1e9 +
+                        " · 超过预留 " +
+                        j.breach?.maximum / 1e9 +
+                        " · " +
+                        j.client_id
+                      : j.hold
+                        ? "未知占用 USD " +
                         j.hold / 1e9 +
                         " · 账单未核对 · " +
                         j.client_id
@@ -362,6 +380,11 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
                 {r.status === "unknown_outcome" && (
                   <p>
                     结果未知，保留占用，不自动重发。仅已存可验证回执可核账。
+                  </p>
+                )}
+                {r.status === "budget_breach" && (
+                  <p>
+                    预算异常，已阻断本项目新的收费请求。请人工核对后再确认处理。
                   </p>
                 )}
                 {actions[r.status]?.map((action) => (

@@ -24,8 +24,12 @@ def prompt(brief):
 
 
 def parse(content):
+    require(isinstance(content, str), "invalid_output")
     require(len(content.encode()) <= 32768, "output_limit")
-    profile = json.loads(content)
+    try:
+        profile = json.loads(content)
+    except (ValueError, TypeError, RecursionError):
+        require(False, "invalid_output")
     encode(profile)
     require(
         validators["domain"]

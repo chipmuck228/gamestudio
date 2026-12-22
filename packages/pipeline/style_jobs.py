@@ -5,11 +5,13 @@ from packages.domain.styles import snapshot, save
 from packages.providers.style import Synthetic, enabled, prompt, parse
 
 UNKNOWN = "unknown_outcome"
+BREACH = "budget_breach"
 LEGAL = {
     "queued": {"running", "paused", "cancelled", "superseded"},
     "paused": {"queued", "cancelled", "superseded"},
-    "running": {"succeeded", "failed", "superseded", "cancelled", UNKNOWN},
-    UNKNOWN: {"failed", "succeeded", "superseded"},
+    "running": {"succeeded", "failed", "superseded", "cancelled", UNKNOWN, BREACH},
+    UNKNOWN: {"failed", "succeeded", "superseded", BREACH},
+    BREACH: set(),
 }
 
 
@@ -27,20 +29,31 @@ def write(db, j, status):
     if j.get("rates"):
         j.setdefault("hold", 0)
         if status == UNKNOWN:
-            j["billing"] = "unknown"
-            j["hold"] = j.get("reserved", 0)
-            j["reserved"] = 0
+            if j.get("settled"):
+                j["hold"] = 0
+                j["reserved"] = 0
+            else:
+                j["billing"] = "unknown"
+                j["hold"] = j.get("reserved", 0)
+                j["reserved"] = 0
         elif status in ("cancelled", "superseded") and not r["attempts"]:
             j["billing"] = "not_sent"
             j["hold"] = 0
         elif status == "cancelled":
             j["billing"] = "not_sent"
             j["hold"] = 0
-    if status in ("cancelled", "superseded", "failed", "succeeded"):
+    if status in ("cancelled", "superseded", "failed", "succeeded", BREACH):
         j["reserved"] = 0
     if r["active_attempt_id"] and status != "running":
         r["attempts"][-1].update(
-            finished_at=now(), result="lost" if status == "superseded" else status
+            finished_at=now(),
+            result=(
+                "lost"
+                if status == "superseded"
+                else "failed"
+                if status == BREACH
+                else status
+            ),
         )
         r["active_attempt_id"] = None
     j["audit"].append([now(), old, status])
@@ -50,6 +63,33 @@ def write(db, j, status):
 
 def risk(items):
     return sorted(j["record"]["job_id"] for j in items if j.get("rates") and j["record"]["status"]==UNKNOWN)
+
+
+def blocking(items):
+    return sorted(
+        j["record"]["job_id"]
+        for j in items
+        if j.get("rates")
+        and j["record"]["status"] == BREACH
+        and j.get("billing") != "breach_acknowledged"
+    )
+
+
+def attention(items):
+    return sorted(
+        j["record"]["job_id"]
+        for j in items
+        if j.get("rates")
+        and (
+            j.get("reserved", 0) > 0
+            or j.get("hold", 0) > 0
+            or j["record"]["status"] in ("queued", "running", "paused", UNKNOWN)
+            or (
+                j["record"]["status"] == BREACH
+                and j.get("billing") != "breach_acknowledged"
+            )
+        )
+    )
 
 
 def command(db, pid, path, body, token, confirmation=""):
@@ -71,6 +111,15 @@ def command(db, pid, path, body, token, confirmation=""):
                 409,
             )
             return settle(db, j)
+        if p["action"] == "acknowledge":
+            require(j["record"]["status"] == BREACH, "breach", 409)
+            j["billing"] = "breach_acknowledged"
+            j["audit"].append([now(), "local", "acknowledge"])
+            db.execute(
+                "UPDATE style_jobs SET body=? WHERE id=?",
+                (encode(j), j["record"]["job_id"]),
+            )
+            return {}
         status = {"pause": "paused", "resume": "queued", "cancel": "cancelled"}.get(
             p["action"]
         )
@@ -122,6 +171,7 @@ def command(db, pid, path, body, token, confirmation=""):
     )
     rates=policy()
     if rates:
+        require(not blocking(existing), "budget_breach", 409)
         pending=risk(existing)
         require(confirmation=="paid:"+str(s["version"])+":"+rates["version"]+":"+",".join(pending),"paid_confirmation",409)
         estimate,maximum=quote(rates,text)
@@ -162,7 +212,11 @@ def claim(db):
     for j in jobs(db):
         r = j["record"]
         if r["status"] == "running" and r["attempts"][-1]["lease_expires_at"] <= now():
-            write(db, j, UNKNOWN)
+            if j.get("receipt_digest") and j.get("settled"):
+                r["error_code"] = "expired_attempt"
+                write(db, j, "failed")
+            else:
+                write(db, j, UNKNOWN)
         elif r["status"] == "queued":
             if not enabled() or (j.get("rates") != policy()):
                 continue
@@ -197,30 +251,135 @@ def claim(db):
             return j
 
 
-def settle(db, j):
+def read_job(db, jid):
+    row = db.execute("SELECT body FROM style_jobs WHERE id=?", (jid,)).fetchone()
+    require(row, "missing", 404)
+    return json.loads(row[0])
+
+
+def same_attempt(a, b):
+    return len(a) == len(b) and all(
+        x["attempt_id"] == y["attempt_id"] and x.get("fence") == y.get("fence")
+        for x, y in zip(a, b)
+    )
+
+
+def record_receipt(db, claimed, receipt):
+    j = read_job(db, claimed["record"]["job_id"])
     r = j["record"]
-    receipt = j["receipt"]
-    require(sha(encode(receipt))==j["receipt_digest"],"receipt",409)
+    require(same_attempt(r["attempts"], claimed["record"]["attempts"]), "receipt", 409)
+    digest = sha(encode(receipt))
+    if j.get("receipt_digest"):
+        require(digest == j["receipt_digest"], "receipt_conflict", 409)
+        return j
+    require(r["status"] in ("running", UNKNOWN), "receipt", 409)
     if j.get("rates"):
-        require(receipt["request_id"]==j["client_id"] and receipt["trace"]==r["attempts"][-1]["provider_request_id"],"receipt",409)
-        estimate=cost(j["rates"],receipt["usage"])
-        j.update(estimated_cost=estimate,billing="pending_invoice",hold=0,usage=receipt["usage"],completion=receipt["completion"])
+        require(receipt["request_id"] == j["client_id"], "receipt", 409)
+        r["attempts"][-1]["provider_request_id"] = receipt["trace"]
     else:
-        require(receipt["request_id"]==r["attempts"][-1]["provider_request_id"] and receipt["actual"]==0,"receipt",409)
-        j["actual"]=0
-    if j.get("stale") or not valid(db,r):
-        write(db, j, "superseded")
-        return {}
+        require(
+            receipt["request_id"] == r["attempts"][-1]["provider_request_id"],
+            "receipt",
+            409,
+        )
+    j["receipt"] = receipt
+    j["receipt_digest"] = digest
+    db.execute("UPDATE style_jobs SET body=? WHERE id=?", (encode(j), r["job_id"]))
+    return j
+
+
+def settle_receipt(db, job):
+    j = read_job(db, job["record"]["job_id"])
+    r = j["record"]
+    receipt = j.get("receipt")
+    require(receipt is not None, "no_receipt", 409)
+    require(sha(encode(receipt)) == j["receipt_digest"], "receipt", 409)
+    if j.get("rates"):
+        require(
+            receipt["request_id"] == j["client_id"]
+            and receipt["trace"] == r["attempts"][-1]["provider_request_id"],
+            "receipt",
+            409,
+        )
+        if j.get("settled"):
+            return j
+        try:
+            estimate = cost(j["rates"], receipt["usage"])
+        except Fault:
+            r["error_code"] = "invalid_usage"
+            if r["status"] == UNKNOWN:
+                db.execute(
+                    "UPDATE style_jobs SET body=? WHERE id=?", (encode(j), r["job_id"])
+                )
+                return j
+            write(db, j, UNKNOWN)
+            return j
+        usage = receipt["usage"]
+        if usage["input"] > j.get("estimated_input", 0) or estimate > j["maximum"]:
+            r["error_code"] = "budget_breach"
+            j.update(
+                settled=True,
+                estimated_cost=estimate,
+                billing="breach",
+                hold=0,
+                breach=dict(
+                    maximum=j["maximum"],
+                    estimate=estimate,
+                    input=usage["input"],
+                    output=usage["output"],
+                ),
+            )
+            write(db, j, BREACH)
+            return j
+        j.update(
+            settled=True,
+            estimated_cost=estimate,
+            billing="pending_invoice",
+            hold=0,
+            usage=usage,
+            completion=receipt.get("completion"),
+        )
+        db.execute("UPDATE style_jobs SET body=? WHERE id=?", (encode(j), r["job_id"]))
+        return j
+    require(
+        receipt["request_id"] == r["attempts"][-1]["provider_request_id"]
+        and receipt["actual"] == 0,
+        "receipt",
+        409,
+    )
+    j["actual"] = 0
+    db.execute("UPDATE style_jobs SET body=? WHERE id=?", (encode(j), r["job_id"]))
+    return j
+
+
+def commit_output(db, job):
     try:
-        profile = parse(receipt["content"])
-    except (Fault, ValueError, TypeError, OverflowError, RecursionError):
+        j = guarded(db, job)
+    except Fault:
+        j = read_job(db, job["record"]["job_id"])
+        if j["record"]["status"] in ("running", UNKNOWN):
+            j["record"]["error_code"] = "expired_attempt"
+            write(db, j, "failed")
+        return
+    r = j["record"]
+    if j.get("stale") or not valid(db, r):
+        write(db, j, "superseded")
+        return
+    try:
+        profile = parse(j["receipt"]["content"])
+    except (Fault, ValueError, TypeError, OverflowError, RecursionError, AttributeError, KeyError):
         r["error_code"] = "invalid_output"
         write(db, j, "failed")
-        return {}
+        return
     pid = r["project_id"]
     save(db, pid, snapshot(db, pid), profile)
     r["output_refs"] = [snapshot(db, pid)["history"][-1]["ref"]]
     write(db, j, "succeeded")
+
+
+def settle(db, j):
+    settle_receipt(db, j)
+    commit_output(db, j)
     return {}
 
 
@@ -234,7 +393,7 @@ def guarded(db, job):
     current = j["record"]
     require(
         current["status"] == "running"
-        and current["attempts"] == r["attempts"]
+        and same_attempt(current["attempts"], r["attempts"])
         and current["attempts"][-1]["lease_expires_at"] > now(),
         "fenced",
         409,
@@ -255,32 +414,46 @@ def tick(store, provider=None):
         else:
             provider=provider or Synthetic()
         receipt=provider.generate(job["prompt"],job.get("client_id") or a["provider_request_id"])
-        if job.get("rates"):
-            cost(job["rates"],receipt["usage"])
     except Fault as e:
         with store.transaction(True) as db:
-            write(
-                db,
-                guarded(db, job),
-                "cancelled" if e.code == "blocked" else UNKNOWN,
-            )
+            j = guarded(db, job)
+            if job.get("rates"):
+                j["record"]["attempts"][-1]["error_code"] = e.code
+                if getattr(e, "trace", None):
+                    j["record"]["attempts"][-1]["provider_request_id"] = e.trace
+            if getattr(e, "charge", None) == "none":
+                if job.get("rates"):
+                    j["billing"] = "not_sent"
+                    j["hold"] = 0
+                write(db, j, "failed")
+            else:
+                write(
+                    db,
+                    j,
+                    "cancelled" if e.code == "blocked" else UNKNOWN,
+                )
         return
     except Exception:
         with store.transaction(True) as db:
             write(db, guarded(db, job), UNKNOWN)
         return
-    with store.transaction(True) as db:
-        j = guarded(db, job)
-        if job.get("rates"):
-            j["record"]["attempts"][-1]["provider_request_id"]=receipt["trace"]
-            job["record"]["attempts"][-1]["provider_request_id"]=receipt["trace"]
-        j.update(receipt=receipt, receipt_digest=sha(encode(receipt)))
-        db.execute(
-            "UPDATE style_jobs SET body=? WHERE id=?",
-            (encode(j), j["record"]["job_id"]),
-        )
-    with store.transaction(True) as db:
-        settle(db, guarded(db, job))
+    if job.get("rates"):
+        with store.transaction(True) as db:
+            record_receipt(db, job, receipt)
+        with store.transaction(True) as db:
+            settle_receipt(db, job)
+        with store.transaction(True) as db:
+            commit_output(db, job)
+    else:
+        with store.transaction(True) as db:
+            j = guarded(db, job)
+            j.update(receipt=receipt, receipt_digest=sha(encode(receipt)))
+            db.execute(
+                "UPDATE style_jobs SET body=? WHERE id=?",
+                (encode(j), j["record"]["job_id"]),
+            )
+        with store.transaction(True) as db:
+            settle(db, job)
 
 
 def launch(store):

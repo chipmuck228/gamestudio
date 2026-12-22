@@ -12,6 +12,11 @@ Verified against the current OpenAI API reference (developers.openai.com):
 * price unit: nano-USD per token (USD x 1e-9 per token). The operator records
   rates as integers, so 750 means 0.75 USD per 1M input tokens.
 
+Supported models are an explicit allowlist, not a regex guess. The operator can
+extend it with STYLE_MODELS (comma separated); STYLE_MODEL selects the active
+model. Non-200 responses never expose the API key or provider response bodies;
+only the x-request-id trace and a safe error class are preserved.
+
 No redirects, no SDK retries, no proxy discovery, no credential persistence.
 The API key never leaves the process and never enters job records.
 """
@@ -22,6 +27,7 @@ import os
 import re
 from datetime import datetime, timezone
 
+from packages.domain.project import Fault
 from packages.pipeline.core import encode, require
 
 PATH = "/v1/chat/completions"
@@ -31,6 +37,21 @@ MODEL = DEFAULT_MODEL
 _MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{1,127}$")
 _VERSION_RE = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
 _RATE_FIELDS = ("input", "cached", "output", "single", "project")
+_NO_CHARGE_STATUS = frozenset((400, 401, 403, 404, 422))
+
+
+class ProviderError(Fault):
+    def __init__(self, status, code, trace=None, charge="unknown"):
+        super().__init__(status, code)
+        self.trace = trace
+        self.charge = charge
+
+
+def supported_models():
+    raw = os.getenv("STYLE_MODELS", "")
+    if not raw.strip():
+        return frozenset((DEFAULT_MODEL,))
+    return frozenset(m.strip() for m in raw.split(",") if m.strip())
 
 
 def model_name():
@@ -63,6 +84,7 @@ def policy():
         ).total_seconds()
         if (
             p["model"] == model_name()
+            and p["model"] in supported_models()
             and _MODEL_RE.fullmatch(p["model"])
             and p["currency"] == "USD"
             and 0 <= age < 7 * 86400
@@ -140,7 +162,14 @@ def transport(path, body, request_id, *, timeout, max_bytes):
             },
         )
         response = conn.getresponse()
-        require(response.status == 200, "http_error")
+        if response.status != 200:
+            charge = "none" if response.status in _NO_CHARGE_STATUS else "unknown"
+            raise ProviderError(
+                response.status,
+                "http_" + str(response.status),
+                trace=response.getheader("x-request-id"),
+                charge=charge,
+            )
         raw = response.read(max_bytes + 1)
         require(
             len(raw) <= max_bytes
@@ -182,18 +211,22 @@ class OpenAI:
             output=u["completion_tokens"],
         )
         require(u["total_tokens"] == usage["input"] + usage["output"], "usage")
-        choice = data["choices"][0]
-        msg = choice["message"]
+        choices = data.get("choices")
+        choice = choices[0] if isinstance(choices, list) and choices else {}
+        msg = choice.get("message") if isinstance(choice.get("message"), dict) else {}
+        content = msg.get("content")
         ok = (
-            choice["finish_reason"] == "stop"
+            choice.get("finish_reason") == "stop"
             and not msg.get("refusal")
-            and msg["role"] == "assistant"
+            and msg.get("role") == "assistant"
+            and isinstance(content, str)
         )
         return dict(
-            content=msg["content"] if ok else "",
+            content=content if ok else (content if isinstance(content, str) else None),
             request_id=request_id,
             trace=data["trace"],
             completion=data["id"],
+            model=data["model"],
             usage=usage,
             actual=None,
         )

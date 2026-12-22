@@ -119,6 +119,10 @@ function App() {
         throw Error("本次请求未确认成功，原操作结果未知。请核对后重试。");
       if (data?.error?.code === "key_conflict")
         throw Error("幂等键冲突，请核对项目后开始新操作");
+      if (data?.error?.code === "paid_attention")
+        throw Error(
+          "项目存在需人工处理的收费任务、未知费用或预算异常，请先到风格建议处理后再归档。",
+        );
       if (op && res.status === 409 && op.projectId) {
         setModal("");
         try {

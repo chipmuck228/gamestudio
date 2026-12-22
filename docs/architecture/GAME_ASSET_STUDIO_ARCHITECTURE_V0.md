@@ -227,6 +227,7 @@ stateDiagram-v2
     running --> succeeded: fenced commit
     running --> retry_wait: retryable + known failure
     running --> failed: permanent or exhausted
+    running --> budget_breach: verified usage exceeds approved reservation
     running --> unknown_outcome: external result uncertain
     running --> cancel_requested: cancel or pause request
     cancel_requested --> cancelled: process stopped, known outcome
@@ -239,11 +240,12 @@ stateDiagram-v2
     retry_wait --> superseded: stale
     unknown_outcome --> succeeded: reconciled result + still current
     unknown_outcome --> failed: reconciled known failure
+    unknown_outcome --> budget_breach: reconciled usage breaches reservation
     unknown_outcome --> superseded: reconciled result but stale
     unknown_outcome --> cancelled: confirmed cancellation
 ```
 
-Terminal succeeded/failed/cancelled/superseded 不复活；人工重跑创建新 job（explicit rerun nonce，保留原 key 及 parent event）；retry_wait 为同 job 新 attempt。unknown_outcome 非 terminal，未核对不得自动付费重发；若服务不提供查询，人工可以记录风险/可能重复成本，再显式批准创建新 job；原请求保持 unknown 后续可追溯。确认未知成功由 reconciler 在事务内验证 provider receipt、artifact、input currentness；不使用已失效 lease commit。
+Terminal succeeded/failed/cancelled/superseded/budget_breach 不复活；budget_breach 表示经核验的 Usage 费用超过已批准预留，保留原始费用证据并阻断同项目新的收费发送，需人工 acknowledge 后才解除发送门禁。人工重跑创建新 job（explicit rerun nonce，保留原 key 及 parent event）；retry_wait 为同 job 新 attempt。unknown_outcome 非 terminal，未核对不得自动付费重发；若服务不提供查询，人工可以记录风险/可能重复成本，再显式批准创建新 job；原请求保持 unknown 后续可追溯。确认未知成功由 reconciler 在事务内验证 provider receipt、artifact、input currentness；不使用已失效 lease commit。
 
 ### 8.3 并发、幂等、取消与恢复
 
