@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 
-export type Mutation = {
+export type Mutation = Readonly<{
+  projectId: string | null;
   path: string;
   method: "POST" | "PATCH" | "DELETE";
   body?: string;
@@ -8,14 +9,28 @@ export type Mutation = {
   label: string;
   name: string;
   key: string;
-};
+}>;
 
 const slot = "studio.pending.v1";
 export function pending(): Mutation | null {
-  return JSON.parse(sessionStorage.getItem(slot) || "null");
+  const raw = sessionStorage.getItem(slot);
+  if (!raw) return null;
+  const op = JSON.parse(raw);
+  // Pre-patch snapshots pinned their target in the request URL.
+  if (!("projectId" in op))
+    op.projectId =
+      op.method === "POST" ? null : op.path.slice("/projects/".length);
+  return Object.freeze(op);
 }
-export function forget() {
-  sessionStorage.removeItem(slot);
+export function forget(op: Mutation) {
+  if (pending()?.key === op.key) sessionStorage.removeItem(slot);
+}
+
+export function outcome(status: number, retry: boolean) {
+  if (status >= 200 && status < 300) return "success";
+  if (!retry && status >= 400 && status < 500 && status !== 408)
+    return "rejected";
+  return "unknown";
 }
 
 export function prepare(
@@ -24,31 +39,28 @@ export function prepare(
   id?: string,
   version?: number,
 ): Mutation {
-  const old = pending();
-  if (old && old.label === label && old.name === name) return old;
+  if (pending()) throw Error("请先处理未决操作");
   const method =
     label === "新建项目" ? "POST" : label === "重命名" ? "PATCH" : "DELETE";
-  const op: Mutation = {
+  if (method !== "POST" && (!id || version === undefined))
+    throw Error("请重新打开目标项目");
+  const op: Mutation = Object.freeze({
     label,
     name,
     method,
     key: crypto.randomUUID(),
-    path: old?.path ?? (method === "POST" ? "/projects" : "/projects/" + id),
+    projectId: method === "POST" ? null : id!,
+    path: method === "POST" ? "/projects" : "/projects/" + id,
     body:
       method === "DELETE"
         ? undefined
         : JSON.stringify(
             method === "POST"
               ? { name, target: "godot4" }
-              : {
-                  name,
-                  expected_row_version: old
-                    ? JSON.parse(old.body!).expected_row_version
-                    : version,
-                },
+              : { name, expected_row_version: version },
           ),
     etag: method === "DELETE" ? version : undefined,
-  };
+  });
   sessionStorage.setItem(slot, JSON.stringify(op));
   return op;
 }

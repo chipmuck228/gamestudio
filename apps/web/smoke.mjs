@@ -153,6 +153,128 @@ try {
   await p.reload();
   await title("Second");
   console.log("out-of-order detail responses OK");
+  await p.unroute("**/projects/*");
+  const storage = () =>
+    p.evaluate(() => JSON.parse(sessionStorage.getItem("studio.pending.v1")));
+  const rows = () =>
+    p.evaluate(async () => (await (await fetch("/projects")).json()).items);
+  const select = async (id) => {
+    await p.evaluate((id) => localStorage.setItem("project", id), id);
+    await p.reload();
+    await p.locator("main").getByText(id, { exact: true }).waitFor();
+  };
+  const rename = async (name) => {
+    await click("重命名");
+    await p.locator("form input").fill(name);
+    await p.locator("form button.primary").click();
+  };
+  const [a, b] = (await rows()).map((r) => r.project_id);
+  for (const id of [a, b]) {
+    await select(id);
+    await rename("Twin");
+    await title("Twin");
+  }
+  const writes = [];
+  let mode = "drop";
+  await p.route("**/projects/*", async (route) => {
+    const r = route.request();
+    if (r.method() !== "PATCH") return route.continue();
+    writes.push([
+      r.url(),
+      r.method(),
+      r.postData(),
+      r.headers()["idempotency-key"],
+    ]);
+    const response = await route.fetch(
+      mode === "invalid"
+        ? { postData: { name: "", expected_row_version: 1 } }
+        : {},
+    );
+    if (mode === "drop") {
+      assert.equal(response.status(), 200);
+      return route.abort("connectionreset");
+    }
+    await route.fulfill({ response });
+  });
+  await select(a);
+  await rename("Changed");
+  await p.getByText(/网络中断/).waitFor();
+  const original = await storage();
+  assert.equal(original.projectId, a);
+  await select(b);
+  await p.locator("form").getByText(new RegExp(a)).waitFor();
+  assert.equal(await p.locator("form input").isEditable(), false);
+  await p.locator("form input").pressSequentially("bad");
+  assert.equal(await p.locator("form input").inputValue(), "Changed");
+  assert.deepEqual(await storage(), original);
+  mode = "normal";
+  await p.context().clearCookies();
+  await click("重试原请求");
+  await title("连接本地工作台");
+  assert.deepEqual(await storage(), original);
+  script("pair");
+  await p.locator("input").fill(readFileSync(root + "/pair.key", "utf8"));
+  await click("连接");
+  await p.locator("form").getByText(new RegExp(a)).waitFor();
+  await click("重试原请求");
+  await title("Changed");
+  assert.equal(writes.length, 3);
+  assert.deepEqual(writes[0], writes[1]);
+  assert.deepEqual(writes[0], writes[2]);
+  assert.deepEqual(
+    (await rows()).map((r) => [r.name, r.row_version]),
+    [
+      ["Changed", 2],
+      ["Twin", 1],
+    ],
+  );
+  console.log(
+    "same-name targets, read-only recovery, 401 and re-pair replay OK",
+  );
+  mode = "drop";
+  await rename("Another");
+  await p.getByText(/网络中断/).waitFor();
+  await select(b);
+  await click("放弃重试");
+  assert.equal(await storage(), null);
+  mode = "normal";
+  await rename("Another");
+  await title("Another");
+  const [first, next] = writes.slice(-2);
+  assert.ok(first[0].endsWith("/" + a) && next[0].endsWith("/" + b));
+  assert.notEqual(first[3], next[3]);
+  assert.equal(JSON.parse(first[2]).expected_row_version, 2);
+  assert.equal(JSON.parse(next[2]).expected_row_version, 1);
+  console.log("abandon and independent target/version/key OK");
+  // A second real writer makes the visible version stale.
+  await p.evaluate(async (id) => {
+    const { csrf } = await (await fetch("/session")).json();
+    const r = await fetch("/projects/" + id, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": csrf,
+        "Idempotency-Key": crypto.randomUUID(),
+      },
+      body: JSON.stringify({ name: "Latest", expected_row_version: 2 }),
+    });
+    if (!r.ok) throw Error("concurrent update failed");
+  }, b);
+  await rename("Stale");
+  await p.getByText(/版本冲突/).waitFor();
+  await title("Latest");
+  assert.equal(await storage(), null);
+  await p.reload();
+  await title("Latest");
+  assert.equal(await p.locator("form").count(), 0);
+  mode = "invalid";
+  await rename("Invalid");
+  await p.getByText(/请检查输入格式/).waitFor();
+  assert.equal(await storage(), null);
+  await p.reload();
+  await title("Latest");
+  assert.equal(await p.locator("form").count(), 0);
+  console.log("409 refresh and 422 cleanup OK");
 } finally {
   await browser.close();
   script("stop");

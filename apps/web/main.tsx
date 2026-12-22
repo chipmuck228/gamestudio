@@ -19,7 +19,14 @@ import {
   LayoutGrid,
 } from "lucide-react";
 import "./style.css";
-import { useRequests, prepare, pending, forget, Mutation } from "./requests";
+import {
+  outcome,
+  useRequests,
+  prepare,
+  pending,
+  forget,
+  Mutation,
+} from "./requests";
 
 type Project = {
   project_id: string;
@@ -56,12 +63,16 @@ function App() {
     [name, setName] = useState(""),
     [tools, setTools] = useState<Record<string, Tool>>(),
     [status, setStatus] = useState("");
-  async function api(path: string, op?: Mutation) {
+  async function api(path: string, op?: Mutation, retry = false) {
     const ticket = generation.current;
     const headers: Record<string, string> = { "X-CSRF-Token": csrf };
     if (path === "/pair") headers["X-Pair"] = name.trim();
     if (op) {
-      if (!/^\/projects(?:\/[A-Za-z][A-Za-z0-9_-]{1,79})?$/.test(path))
+      if (
+        path !==
+          (op.method === "POST" ? "/projects" : "/projects/" + op.projectId) ||
+        !/^\/projects(?:\/[A-Za-z][A-Za-z0-9_-]{1,79})?$/.test(path)
+      )
         throw Error("未决项目路径无效，请取消此操作");
       headers["Idempotency-Key"] = op.key;
       if (op.body) headers["Content-Type"] = "application/json";
@@ -81,6 +92,8 @@ function App() {
           });
     if (!op && ticket !== generation.current)
       throw new DOMException("stale", "AbortError");
+    const result = outcome(res.status, retry);
+    if (op && result !== "unknown") forget(op);
     if (res.status === 401) {
       setAuth(false);
       setModal("");
@@ -88,20 +101,37 @@ function App() {
       throw Error("请使用有效的一次性配对码");
     }
     if (!res.ok && path !== "/ready") {
-      if (op && (res.status >= 500 || res.status === 408))
-        throw Error("服务暂时异常，结果未知。请用原请求重试。");
-
+      if (
+        op &&
+        result === "unknown" &&
+        res.status === 409 &&
+        op.projectId &&
+        data?.error?.code === "stale"
+      ) {
+        await load();
+        throw Error(
+          "重试版本冲突，已刷新列表。原操作结果仍未知，请核对后处理。",
+        );
+      }
+      if (op && result === "unknown")
+        throw Error("本次请求未确认成功，原操作结果未知。请核对后重试。");
+      if (data?.error?.code === "key_conflict")
+        throw Error("幂等键冲突，请核对项目后开始新操作");
+      if (op && res.status === 409 && op.projectId) {
+        setModal("");
+        try {
+          await load(op.projectId);
+        } catch {
+          throw Error("版本冲突，读取最新版本失败，请刷新后核对。");
+        }
+        throw Error("版本冲突，已刷新项目列表，请核对最新版本后重新操作。");
+      }
       throw Error(
-        data?.error?.code === "key_conflict"
-          ? "幂等键冲突，请核对项目后开始新操作"
-          : res.status === 409
-            ? "版本冲突，请刷新后重试"
-            : res.status === 422
-              ? "请检查输入格式"
-              : "请求失败 · " + res.status,
+        res.status === 422
+          ? "请检查输入格式后重新提交"
+          : "请求被拒绝，请核对权限后重试 · " + res.status,
       );
     }
-    if (op) forget();
     return data;
   }
   function restore() {
@@ -109,9 +139,7 @@ function App() {
     if (op) {
       setName(op.name);
       setModal(op.label);
-      setError(
-        "上次写入结果未知，请核对后重试。取消将放弃本地重试记录，不撤销服务端操作。",
-      );
+      setError("上次写入结果未知，请核对后重试。放弃重试仅清除本地记录。");
     }
   }
   async function load(id = localStorage.getItem("project")) {
@@ -163,6 +191,10 @@ function App() {
       });
   }
   function edit(action: string) {
+    if (pending()) {
+      restore();
+      return;
+    }
     invalidate();
     setName(action === "新建项目" ? "" : current!.name);
     setModal(action);
@@ -178,13 +210,15 @@ function App() {
         await load();
         return;
       }
-      const op = prepare(
-        modal,
-        name,
-        current?.project_id,
-        current?.row_version,
-      );
-      const result = await api(op.path, op);
+      const original = pending();
+      if (JSON.stringify(original) !== JSON.stringify(snapshot)) {
+        restore();
+        throw Error("未决记录已变化，请重新核对后操作。");
+      }
+      const op =
+        original ??
+        prepare(modal, name, current?.project_id, current?.row_version);
+      const result = await api(op.path, op, !!original);
       try {
         await load(result?.project_id ?? null);
       } catch (e) {
@@ -196,6 +230,7 @@ function App() {
       }
     }, true);
   }
+  const snapshot = auth && modal ? pending() : null;
   const form = (
     <form
       onSubmit={(e) => {
@@ -210,11 +245,18 @@ function App() {
           分钟，失效后运行 scripts/pair.sh 重新配对。
         </p>
       )}
+      {snapshot && (
+        <p>
+          原始目标：{snapshot.projectId ?? "新建项目"} · {snapshot.name}
+          。放弃本地重试不会撤销服务端事务。
+        </p>
+      )}
       {modal === "归档项目" ? (
         <p>将「{name}」移出项目列表。历史记录和文件将保留。</p>
       ) : (
         <input
           disabled={busy}
+          readOnly={!!snapshot}
           autoFocus
           type={auth ? "text" : "password"}
           autoComplete="off"
@@ -229,19 +271,19 @@ function App() {
         className="primary"
         disabled={busy || (!name.trim() && modal !== "归档项目")}
       >
-        {busy ? "处理中…" : modal || "连接"}
+        {busy ? "处理中…" : snapshot ? "重试原请求" : modal || "连接"}
       </button>
       {auth && (
         <button
           type="button"
           disabled={busy}
           onClick={() => {
-            forget();
+            if (snapshot) forget(snapshot);
             setModal("");
             setError("");
           }}
         >
-          取消
+          {snapshot ? "放弃重试" : "取消"}
         </button>
       )}
     </form>
