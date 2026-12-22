@@ -1,0 +1,1211 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:game-asset-studio:api-commands:0.1",
+  "title": "Candidate API command body envelope",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "command": {
+          "const": "new_revision"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "style_profile"
+            },
+            "entity_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "base_ref": {
+              "anyOf": [
+                {
+                  "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "input_refs": {
+              "type": "array",
+              "items": {
+                "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+              },
+              "minItems": 0
+            },
+            "payload": {
+              "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/StyleProfile"
+            },
+            "expected_row_version": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "entity_id",
+            "base_ref",
+            "input_refs",
+            "payload",
+            "expected_row_version"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "command",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "command": {
+          "const": "new_revision"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "scene_reference"
+            },
+            "entity_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "base_ref": {
+              "anyOf": [
+                {
+                  "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "input_refs": {
+              "type": "array",
+              "items": {
+                "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+              },
+              "minItems": 0
+            },
+            "payload": {
+              "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/SceneReference"
+            },
+            "expected_row_version": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "entity_id",
+            "base_ref",
+            "input_refs",
+            "payload",
+            "expected_row_version"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "command",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "command": {
+          "const": "new_revision"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "asset_manifest"
+            },
+            "entity_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "base_ref": {
+              "anyOf": [
+                {
+                  "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "input_refs": {
+              "type": "array",
+              "items": {
+                "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+              },
+              "minItems": 0
+            },
+            "payload": {
+              "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/AssetManifest"
+            },
+            "expected_row_version": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "entity_id",
+            "base_ref",
+            "input_refs",
+            "payload",
+            "expected_row_version"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "command",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "command": {
+          "const": "new_revision"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "asset_spec"
+            },
+            "entity_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "base_ref": {
+              "anyOf": [
+                {
+                  "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "input_refs": {
+              "type": "array",
+              "items": {
+                "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+              },
+              "minItems": 0
+            },
+            "payload": {
+              "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/AssetSpec"
+            },
+            "expected_row_version": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "entity_id",
+            "base_ref",
+            "input_refs",
+            "payload",
+            "expected_row_version"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "command",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "command": {
+          "const": "new_revision"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "reference_set"
+            },
+            "entity_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "base_ref": {
+              "anyOf": [
+                {
+                  "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "input_refs": {
+              "type": "array",
+              "items": {
+                "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+              },
+              "minItems": 0
+            },
+            "payload": {
+              "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/ReferenceSet"
+            },
+            "expected_row_version": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "entity_id",
+            "base_ref",
+            "input_refs",
+            "payload",
+            "expected_row_version"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "command",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "command": {
+          "const": "new_revision"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "model_plan"
+            },
+            "entity_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "base_ref": {
+              "anyOf": [
+                {
+                  "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "input_refs": {
+              "type": "array",
+              "items": {
+                "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+              },
+              "minItems": 0
+            },
+            "payload": {
+              "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/ModelPlan"
+            },
+            "expected_row_version": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "entity_id",
+            "base_ref",
+            "input_refs",
+            "payload",
+            "expected_row_version"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "command",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "command": {
+          "const": "new_revision"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "scene_layout"
+            },
+            "entity_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "base_ref": {
+              "anyOf": [
+                {
+                  "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "input_refs": {
+              "type": "array",
+              "items": {
+                "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+              },
+              "minItems": 0
+            },
+            "payload": {
+              "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/SceneLayout"
+            },
+            "expected_row_version": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "entity_id",
+            "base_ref",
+            "input_refs",
+            "payload",
+            "expected_row_version"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "command",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "command": {
+          "const": "suggest_style"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "brief": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16000
+            },
+            "source_artifacts": {
+              "type": "array",
+              "items": {
+                "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Artifact"
+              },
+              "minItems": 0
+            }
+          },
+          "required": [
+            "brief",
+            "source_artifacts"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "command",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "command": {
+          "const": "generate_scene"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "style_ref": {
+              "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+            },
+            "brief": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16000
+            },
+            "source_artifacts": {
+              "type": "array",
+              "items": {
+                "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Artifact"
+              },
+              "minItems": 0
+            },
+            "prompt_overrides": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 16000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "style_ref",
+            "brief",
+            "source_artifacts",
+            "prompt_overrides"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "command",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "command": {
+          "const": "extract_manifest"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "scene_ref": {
+              "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+            },
+            "instructions": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16000
+            }
+          },
+          "required": [
+            "scene_ref",
+            "instructions"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "command",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "command": {
+          "const": "generate_references"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "spec_ref": {
+              "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+            },
+            "views": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "original",
+                  "front",
+                  "right",
+                  "back",
+                  "left",
+                  "top",
+                  "bottom"
+                ]
+              },
+              "minItems": 1,
+              "maxItems": 7
+            },
+            "anchor_ref": {
+              "anyOf": [
+                {
+                  "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "per_view_prompts": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "view": {
+                    "enum": [
+                      "original",
+                      "front",
+                      "right",
+                      "back",
+                      "left",
+                      "top",
+                      "bottom"
+                    ]
+                  },
+                  "prompt": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16000
+                  }
+                },
+                "required": [
+                  "view",
+                  "prompt"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 7
+            }
+          },
+          "required": [
+            "spec_ref",
+            "views",
+            "anchor_ref",
+            "per_view_prompts"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "command",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "command": {
+          "const": "generate_plan"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "spec_ref": {
+              "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+            },
+            "style_ref": {
+              "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+            },
+            "reference_ref": {
+              "anyOf": [
+                {
+                  "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "route": {
+              "enum": [
+                "procedural",
+                "external_3d",
+                "manual"
+              ]
+            },
+            "instructions": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16000
+            }
+          },
+          "required": [
+            "spec_ref",
+            "style_ref",
+            "reference_ref",
+            "route",
+            "instructions"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "command",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "command": {
+          "const": "queue_build"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "plan_ref": {
+              "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+            },
+            "rerun_nonce": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "plan_ref",
+            "rerun_nonce"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "command",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "command": {
+          "const": "submit_review"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "gate": {
+              "enum": [
+                "style",
+                "scene",
+                "manifest",
+                "spec",
+                "anchor",
+                "references",
+                "plan",
+                "model",
+                "publication"
+              ]
+            },
+            "target_ref": {
+              "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+            },
+            "decision": {
+              "enum": [
+                "approve",
+                "request_changes",
+                "reject",
+                "revoke"
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            },
+            "evidence_refs": {
+              "type": "array",
+              "items": {
+                "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+              },
+              "minItems": 0
+            },
+            "waived_advisory_codes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+              },
+              "minItems": 0
+            },
+            "expected_row_version": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "gate",
+            "target_ref",
+            "decision",
+            "reason",
+            "evidence_refs",
+            "waived_advisory_codes",
+            "expected_row_version"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "command",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "command": {
+          "const": "create_edit_session"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "base_model_ref": {
+              "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+            },
+            "expected_row_version": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "base_model_ref",
+            "expected_row_version"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "command",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "command": {
+          "const": "submit_edit"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "session_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            "base_model_ref": {
+              "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+            },
+            "artifact_ref": {
+              "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Artifact"
+            },
+            "note": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            },
+            "expected_row_version": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "session_id",
+            "base_model_ref",
+            "artifact_ref",
+            "note",
+            "expected_row_version"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "command",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "command": {
+          "const": "prepare_release"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "asset_revision_ref": {
+              "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+            },
+            "model_approval_ref": {
+              "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+            },
+            "technical_qa_ref": {
+              "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+            },
+            "visual_qa_ref": {
+              "anyOf": [
+                {
+                  "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "godot_qa_ref": {
+              "anyOf": [
+                {
+                  "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "expected_row_version": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "asset_revision_ref",
+            "model_approval_ref",
+            "technical_qa_ref",
+            "visual_qa_ref",
+            "godot_qa_ref",
+            "expected_row_version"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "command",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "command": {
+          "const": "publish"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "candidate_ref": {
+              "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+            },
+            "publication_approval_ref": {
+              "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+            },
+            "expected_row_version": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "candidate_ref",
+            "publication_approval_ref",
+            "expected_row_version"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "command",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "command": {
+          "const": "job_action"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "job_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            "action": {
+              "enum": [
+                "pause",
+                "resume",
+                "cancel",
+                "retry",
+                "reconcile"
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "expected_row_version": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "rerun_nonce": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "evidence_refs": {
+              "type": "array",
+              "items": {
+                "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+              },
+              "minItems": 0
+            }
+          },
+          "required": [
+            "job_id",
+            "action",
+            "reason",
+            "expected_row_version",
+            "rerun_nonce",
+            "evidence_refs"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "command",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "command": {
+          "const": "import_artifact_meta"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "file_name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240
+            },
+            "mime": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "expected_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "expected_bytes": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "provenance": {
+              "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Provenance"
+            }
+          },
+          "required": [
+            "file_name",
+            "mime",
+            "expected_sha256",
+            "expected_bytes",
+            "provenance"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "command",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "command": {
+          "const": "export_godot"
+        },
+        "payload": {
+          "type": "object",
+          "properties": {
+            "published_refs": {
+              "type": "array",
+              "items": {
+                "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+              },
+              "minItems": 1
+            },
+            "layout_ref": {
+              "anyOf": [
+                {
+                  "$ref": "urn:game-asset-studio:contracts:0.1#/$defs/Ref"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "destination_profile_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            }
+          },
+          "required": [
+            "published_refs",
+            "layout_ref",
+            "destination_profile_id"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "command",
+        "payload"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

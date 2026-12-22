@@ -1,0 +1,2858 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:game-asset-studio:contracts:0.1",
+  "title": "Game Asset Studio candidate domain contracts",
+  "description": "Draft structural contracts. Relational invariants and state transition checks belong to application/domain validation.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/Project"
+    },
+    {
+      "$ref": "#/$defs/BuildJob"
+    },
+    {
+      "$ref": "#/$defs/StyleProfileRecord"
+    },
+    {
+      "$ref": "#/$defs/SceneReferenceRecord"
+    },
+    {
+      "$ref": "#/$defs/AssetManifestRecord"
+    },
+    {
+      "$ref": "#/$defs/AssetSpecRecord"
+    },
+    {
+      "$ref": "#/$defs/ReferenceSetRecord"
+    },
+    {
+      "$ref": "#/$defs/ModelPlanRecord"
+    },
+    {
+      "$ref": "#/$defs/AssetRevisionRecord"
+    },
+    {
+      "$ref": "#/$defs/QAReportRecord"
+    },
+    {
+      "$ref": "#/$defs/ReviewDecisionRecord"
+    },
+    {
+      "$ref": "#/$defs/ReleaseCandidateRecord"
+    },
+    {
+      "$ref": "#/$defs/PublishedAssetRecord"
+    },
+    {
+      "$ref": "#/$defs/SceneLayoutRecord"
+    }
+  ],
+  "$defs": {
+    "Id": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+    },
+    "Ref": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "style_profile",
+            "scene_reference",
+            "asset_manifest",
+            "asset_spec",
+            "reference_set",
+            "model_plan",
+            "asset_revision",
+            "qa_report",
+            "review_decision",
+            "release_candidate",
+            "published_asset",
+            "scene_layout"
+          ]
+        },
+        "entity_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "revision_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "content_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "kind",
+        "entity_id",
+        "revision_id",
+        "content_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "Artifact": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "relative_path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240,
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(?:/|$))(?!.*[\\\\:\\u0000-\\u001f])[^/]+(?:/[^/]+)*$"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "mime": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        }
+      },
+      "required": [
+        "role",
+        "relative_path",
+        "sha256",
+        "bytes",
+        "mime"
+      ],
+      "additionalProperties": false
+    },
+    "Provenance": {
+      "type": "object",
+      "properties": {
+        "source_type": {
+          "enum": [
+            "user",
+            "generated",
+            "licensed",
+            "procedural",
+            "manual_edit",
+            "imported"
+          ]
+        },
+        "source_label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "rights": {
+          "enum": [
+            "owned",
+            "licensed",
+            "review_required",
+            "prohibited"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "minItems": 0
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "prompt_sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "source_type",
+        "source_label",
+        "rights",
+        "evidence",
+        "provider",
+        "model",
+        "prompt_sha256"
+      ],
+      "additionalProperties": false
+    },
+    "Project": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": "0.1"
+        },
+        "project_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "target": {
+          "const": "godot4"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "style_head": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "row_version": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "schema_version",
+        "project_id",
+        "name",
+        "target",
+        "created_at",
+        "style_head",
+        "row_version"
+      ],
+      "additionalProperties": false
+    },
+    "Category": {
+      "enum": [
+        "building",
+        "vegetation",
+        "prop",
+        "infrastructure",
+        "vehicle",
+        "character",
+        "ground",
+        "other"
+      ]
+    },
+    "StyleProfile": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "art_direction": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "negative_constraints": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "minItems": 1
+        },
+        "palette": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "minItems": 1,
+          "maxItems": 24
+        },
+        "geometry_style": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "material_style": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "character_heads": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 10
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "camera": {
+          "type": "object",
+          "properties": {
+            "pitch_degrees": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 90
+            },
+            "yaw_degrees": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            },
+            "projection": {
+              "enum": [
+                "orthographic",
+                "perspective"
+              ]
+            }
+          },
+          "required": [
+            "pitch_degrees",
+            "yaw_degrees",
+            "projection"
+          ],
+          "additionalProperties": false
+        },
+        "unit": {
+          "const": "m"
+        },
+        "target": {
+          "const": "godot4"
+        },
+        "budgets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "category": {
+                "$ref": "#/$defs/Category"
+              },
+              "max_triangles": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "max_texture_edge": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8192
+              },
+              "lod_required": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "category",
+              "max_triangles",
+              "max_texture_edge",
+              "lod_required"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "reference_images": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Artifact"
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "name",
+        "art_direction",
+        "negative_constraints",
+        "palette",
+        "geometry_style",
+        "material_style",
+        "character_heads",
+        "camera",
+        "unit",
+        "target",
+        "budgets",
+        "reference_images"
+      ],
+      "additionalProperties": false
+    },
+    "SceneReference": {
+      "type": "object",
+      "properties": {
+        "style": {
+          "$ref": "#/$defs/Ref"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16000
+        },
+        "negative_prompt": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 10000
+        },
+        "image": {
+          "$ref": "#/$defs/Artifact"
+        },
+        "width_px": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height_px": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        }
+      },
+      "required": [
+        "style",
+        "title",
+        "prompt",
+        "negative_prompt",
+        "image",
+        "width_px",
+        "height_px",
+        "provenance"
+      ],
+      "additionalProperties": false
+    },
+    "Region": {
+      "type": "object",
+      "properties": {
+        "image_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "bbox_xywh_norm": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "occlusion": {
+          "enum": [
+            "none",
+            "partial",
+            "heavy",
+            "cropped",
+            "unknown"
+          ]
+        },
+        "confidence": {
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "observed": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "inferred": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "image_sha256",
+        "bbox_xywh_norm",
+        "occlusion",
+        "confidence",
+        "observed",
+        "inferred"
+      ],
+      "additionalProperties": false
+    },
+    "AssetDefinition": {
+      "type": "object",
+      "properties": {
+        "asset_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "category": {
+          "$ref": "#/$defs/Category"
+        },
+        "spec": {
+          "$ref": "#/$defs/Ref"
+        },
+        "priority": {
+          "enum": [
+            "P0",
+            "P1",
+            "P2"
+          ]
+        },
+        "disposition": {
+          "enum": [
+            "include",
+            "defer",
+            "exclude"
+          ]
+        },
+        "variant_of": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "asset_id",
+        "name",
+        "category",
+        "spec",
+        "priority",
+        "disposition",
+        "variant_of"
+      ],
+      "additionalProperties": false
+    },
+    "AssetInstance": {
+      "type": "object",
+      "properties": {
+        "instance_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "asset_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "region": {
+          "$ref": "#/$defs/Region"
+        },
+        "estimated_transform": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "position_m": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "rotation_deg_xyz": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "scale_xyz": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                }
+              },
+              "required": [
+                "position_m",
+                "rotation_deg_xyz",
+                "scale_xyz"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "confidence": {
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ]
+        }
+      },
+      "required": [
+        "instance_id",
+        "asset_id",
+        "region",
+        "estimated_transform",
+        "confidence"
+      ],
+      "additionalProperties": false
+    },
+    "AssetManifest": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "$ref": "#/$defs/Ref"
+        },
+        "definitions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AssetDefinition"
+          },
+          "minItems": 1
+        },
+        "instances": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AssetInstance"
+          },
+          "minItems": 0
+        }
+      },
+      "required": [
+        "scene",
+        "definitions",
+        "instances"
+      ],
+      "additionalProperties": false
+    },
+    "AssetSpec": {
+      "type": "object",
+      "properties": {
+        "asset_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "category": {
+          "$ref": "#/$defs/Category"
+        },
+        "style": {
+          "$ref": "#/$defs/Ref"
+        },
+        "scene": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "regions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Region"
+          },
+          "minItems": 0
+        },
+        "observations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "minItems": 1
+        },
+        "inferences": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "minItems": 0
+        },
+        "dimensions_m": {
+          "type": "object",
+          "properties": {
+            "width": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000
+            },
+            "depth": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000
+            },
+            "height": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000
+            },
+            "tolerance_fraction": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 0.5
+            },
+            "basis": {
+              "enum": [
+                "estimated",
+                "measured",
+                "authored"
+              ]
+            }
+          },
+          "required": [
+            "width",
+            "depth",
+            "height",
+            "tolerance_fraction",
+            "basis"
+          ],
+          "additionalProperties": false
+        },
+        "required_components": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+          },
+          "minItems": 1
+        },
+        "excluded_components": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "minItems": 0
+        },
+        "reference_views": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "original",
+              "front",
+              "right",
+              "back",
+              "left",
+              "top",
+              "bottom"
+            ]
+          },
+          "minItems": 0,
+          "maxItems": 7
+        },
+        "reference_mode": {
+          "enum": [
+            "generate",
+            "uploaded",
+            "not_required"
+          ]
+        },
+        "build_route": {
+          "enum": [
+            "procedural",
+            "external_3d",
+            "manual"
+          ]
+        },
+        "triangle_budget": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "texture_max_edge": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8192
+        },
+        "collision_policy": {
+          "enum": [
+            "none",
+            "box",
+            "convex",
+            "custom"
+          ]
+        },
+        "lod_required": {
+          "type": "boolean"
+        },
+        "origin": {
+          "const": "base_center"
+        },
+        "orientation": {
+          "const": "blender_z_up_front_minus_y"
+        },
+        "provenance": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Provenance"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "asset_id",
+        "name",
+        "category",
+        "style",
+        "scene",
+        "regions",
+        "observations",
+        "inferences",
+        "dimensions_m",
+        "required_components",
+        "excluded_components",
+        "reference_views",
+        "reference_mode",
+        "build_route",
+        "triangle_budget",
+        "texture_max_edge",
+        "collision_policy",
+        "lod_required",
+        "origin",
+        "orientation",
+        "provenance"
+      ],
+      "additionalProperties": false
+    },
+    "ReferenceSet": {
+      "type": "object",
+      "properties": {
+        "spec": {
+          "$ref": "#/$defs/Ref"
+        },
+        "style": {
+          "$ref": "#/$defs/Ref"
+        },
+        "background": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "views": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "view": {
+                "enum": [
+                  "original",
+                  "front",
+                  "right",
+                  "back",
+                  "left",
+                  "top",
+                  "bottom"
+                ]
+              },
+              "image": {
+                "$ref": "#/$defs/Artifact"
+              },
+              "source_anchor_sha256": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "provenance": {
+                "$ref": "#/$defs/Provenance"
+              }
+            },
+            "required": [
+              "view",
+              "image",
+              "source_anchor_sha256",
+              "provenance"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 7
+        }
+      },
+      "required": [
+        "spec",
+        "style",
+        "background",
+        "views"
+      ],
+      "additionalProperties": false
+    },
+    "MaterialSpec": {
+      "type": "object",
+      "properties": {
+        "material_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "base_color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "roughness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "metallic": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "alpha_mode": {
+          "enum": [
+            "opaque",
+            "mask",
+            "blend"
+          ]
+        },
+        "base_color_texture": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Artifact"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "material_id",
+        "base_color",
+        "roughness",
+        "metallic",
+        "alpha_mode",
+        "base_color_texture"
+      ],
+      "additionalProperties": false
+    },
+    "Operation": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "op_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            "op": {
+              "const": "box"
+            },
+            "component_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            "material_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            "location_m": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "rotation_deg_xyz": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "size_m": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                }
+              },
+              "required": [
+                "size_m"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "op_id",
+            "op",
+            "component_id",
+            "material_id",
+            "location_m",
+            "rotation_deg_xyz",
+            "params"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            "op": {
+              "const": "cylinder"
+            },
+            "component_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            "material_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            "location_m": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "rotation_deg_xyz": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "radius_m": {
+                  "type": "number",
+                  "minimum": 0.001,
+                  "maximum": 1000
+                },
+                "height_m": {
+                  "type": "number",
+                  "minimum": 0.001,
+                  "maximum": 1000
+                },
+                "segments": {
+                  "type": "integer",
+                  "minimum": 3,
+                  "maximum": 128
+                }
+              },
+              "required": [
+                "radius_m",
+                "height_m",
+                "segments"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "op_id",
+            "op",
+            "component_id",
+            "material_id",
+            "location_m",
+            "rotation_deg_xyz",
+            "params"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            "op": {
+              "const": "gable_roof"
+            },
+            "component_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            "material_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            "location_m": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "rotation_deg_xyz": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "width_m": {
+                  "type": "number",
+                  "minimum": 0.001,
+                  "maximum": 1000
+                },
+                "depth_m": {
+                  "type": "number",
+                  "minimum": 0.001,
+                  "maximum": 1000
+                },
+                "rise_m": {
+                  "type": "number",
+                  "minimum": 0.001,
+                  "maximum": 1000
+                },
+                "overhang_m": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 5
+                }
+              },
+              "required": [
+                "width_m",
+                "depth_m",
+                "rise_m",
+                "overhang_m"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "op_id",
+            "op",
+            "component_id",
+            "material_id",
+            "location_m",
+            "rotation_deg_xyz",
+            "params"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "op_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            "op": {
+              "const": "window_grid"
+            },
+            "component_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            "material_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            "location_m": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "rotation_deg_xyz": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "panel_size_m": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "columns": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 32
+                },
+                "rows": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 32
+                },
+                "spacing_m": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "frame_width_m": {
+                  "type": "number",
+                  "minimum": 0.001,
+                  "maximum": 1
+                }
+              },
+              "required": [
+                "panel_size_m",
+                "columns",
+                "rows",
+                "spacing_m",
+                "frame_width_m"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "op_id",
+            "op",
+            "component_id",
+            "material_id",
+            "location_m",
+            "rotation_deg_xyz",
+            "params"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "ModelPlan": {
+      "type": "object",
+      "properties": {
+        "spec": {
+          "$ref": "#/$defs/Ref"
+        },
+        "style": {
+          "$ref": "#/$defs/Ref"
+        },
+        "references": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dsl_version": {
+          "const": "0.1-candidate"
+        },
+        "route": {
+          "enum": [
+            "procedural",
+            "external_3d",
+            "manual"
+          ]
+        },
+        "builder_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "builder_version": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "materials": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MaterialSpec"
+          },
+          "minItems": 0
+        },
+        "operations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Operation"
+          },
+          "minItems": 0,
+          "maxItems": 512
+        },
+        "external_input": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Artifact"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 4000
+        }
+      },
+      "required": [
+        "spec",
+        "style",
+        "references",
+        "dsl_version",
+        "route",
+        "builder_id",
+        "builder_version",
+        "seed",
+        "materials",
+        "operations",
+        "external_input",
+        "notes"
+      ],
+      "additionalProperties": false
+    },
+    "AssetRevision": {
+      "type": "object",
+      "properties": {
+        "asset_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "spec": {
+          "$ref": "#/$defs/Ref"
+        },
+        "plan": {
+          "$ref": "#/$defs/Ref"
+        },
+        "build_job_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "attempt_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "origin": {
+          "enum": [
+            "generated",
+            "manual_edit",
+            "imported"
+          ]
+        },
+        "parent_model": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Artifact"
+          },
+          "minItems": 2
+        },
+        "builder_fingerprint": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "manual_note": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "asset_id",
+        "spec",
+        "plan",
+        "build_job_id",
+        "attempt_id",
+        "origin",
+        "parent_model",
+        "artifacts",
+        "builder_fingerprint",
+        "manual_note"
+      ],
+      "additionalProperties": false
+    },
+    "QAReport": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "$ref": "#/$defs/Ref"
+        },
+        "qa_kind": {
+          "enum": [
+            "technical",
+            "visual",
+            "godot_smoke"
+          ]
+        },
+        "tool_version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+              },
+              "result": {
+                "enum": [
+                  "pass",
+                  "fail",
+                  "warn",
+                  "not_applicable"
+                ]
+              },
+              "severity": {
+                "enum": [
+                  "blocking",
+                  "advisory"
+                ]
+              },
+              "observed": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000
+              },
+              "expected": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000
+              },
+              "evidence": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/Artifact"
+                },
+                "minItems": 0
+              }
+            },
+            "required": [
+              "code",
+              "result",
+              "severity",
+              "observed",
+              "expected",
+              "evidence"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        }
+      },
+      "required": [
+        "target",
+        "qa_kind",
+        "tool_version",
+        "checks",
+        "summary"
+      ],
+      "additionalProperties": false
+    },
+    "ReviewDecision": {
+      "type": "object",
+      "properties": {
+        "target": {
+          "$ref": "#/$defs/Ref"
+        },
+        "gate": {
+          "enum": [
+            "style",
+            "scene",
+            "manifest",
+            "spec",
+            "anchor",
+            "references",
+            "plan",
+            "model",
+            "publication"
+          ]
+        },
+        "actor": {
+          "enum": [
+            "human",
+            "automation"
+          ]
+        },
+        "actor_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "decision": {
+          "enum": [
+            "approve",
+            "reject",
+            "request_changes",
+            "revoke"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "minItems": 0
+        },
+        "waived_advisory_codes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+          },
+          "minItems": 0
+        },
+        "supersedes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "target",
+        "gate",
+        "actor",
+        "actor_id",
+        "decision",
+        "reason",
+        "evidence_refs",
+        "waived_advisory_codes",
+        "supersedes"
+      ],
+      "additionalProperties": false
+    },
+    "ReleaseCandidate": {
+      "type": "object",
+      "properties": {
+        "asset_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "proposed_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "asset_revision": {
+          "$ref": "#/$defs/Ref"
+        },
+        "model_approval": {
+          "$ref": "#/$defs/Ref"
+        },
+        "technical_qa": {
+          "$ref": "#/$defs/Ref"
+        },
+        "visual_qa": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "godot_qa": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "package_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "manifest": {
+          "$ref": "#/$defs/Artifact"
+        },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Artifact"
+          },
+          "minItems": 2
+        },
+        "provenance": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Provenance"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "asset_id",
+        "proposed_version",
+        "asset_revision",
+        "model_approval",
+        "technical_qa",
+        "visual_qa",
+        "godot_qa",
+        "package_sha256",
+        "manifest",
+        "artifacts",
+        "provenance"
+      ],
+      "additionalProperties": false
+    },
+    "PublishedAsset": {
+      "type": "object",
+      "properties": {
+        "candidate": {
+          "$ref": "#/$defs/Ref"
+        },
+        "asset_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "asset_revision": {
+          "$ref": "#/$defs/Ref"
+        },
+        "model_approval": {
+          "$ref": "#/$defs/Ref"
+        },
+        "technical_qa": {
+          "$ref": "#/$defs/Ref"
+        },
+        "visual_qa": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "godot_qa": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "publish_approval": {
+          "$ref": "#/$defs/Ref"
+        },
+        "package_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "manifest": {
+          "$ref": "#/$defs/Artifact"
+        },
+        "package_dir": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240,
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.?(?:/|$))(?!.*[\\\\:\\u0000-\\u001f])[^/]+(?:/[^/]+)*$"
+        },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Artifact"
+          },
+          "minItems": 2
+        },
+        "provenance": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Provenance"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "candidate",
+        "asset_id",
+        "version",
+        "asset_revision",
+        "model_approval",
+        "technical_qa",
+        "visual_qa",
+        "godot_qa",
+        "publish_approval",
+        "package_sha256",
+        "manifest",
+        "package_dir",
+        "artifacts",
+        "provenance"
+      ],
+      "additionalProperties": false
+    },
+    "SceneLayout": {
+      "type": "object",
+      "properties": {
+        "scene": {
+          "$ref": "#/$defs/Ref"
+        },
+        "unit": {
+          "const": "m"
+        },
+        "coordinate_space": {
+          "const": "blender_z_up_front_minus_y"
+        },
+        "instances": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "instance_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+              },
+              "published_asset": {
+                "$ref": "#/$defs/Ref"
+              },
+              "position_m": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "rotation_deg_xyz": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "scale_xyz": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "minItems": 3,
+                "maxItems": 3
+              }
+            },
+            "required": [
+              "instance_id",
+              "published_asset",
+              "position_m",
+              "rotation_deg_xyz",
+              "scale_xyz"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "scene",
+        "unit",
+        "coordinate_space",
+        "instances"
+      ],
+      "additionalProperties": false
+    },
+    "JobAttempt": {
+      "type": "object",
+      "properties": {
+        "attempt_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "fence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "worker_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "started_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "finished_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lease_expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "result": {
+          "enum": [
+            "running",
+            "succeeded",
+            "failed",
+            "cancelled",
+            "lost",
+            "unknown_outcome"
+          ]
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "provider_request_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "log": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Artifact"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "attempt_id",
+        "fence",
+        "worker_id",
+        "started_at",
+        "finished_at",
+        "lease_expires_at",
+        "result",
+        "error_code",
+        "provider_request_id",
+        "log"
+      ],
+      "additionalProperties": false
+    },
+    "BuildJob": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": "0.1"
+        },
+        "job_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "project_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "job_type": {
+          "enum": [
+            "suggest_style",
+            "generate_scene",
+            "extract_manifest",
+            "generate_anchor",
+            "generate_view",
+            "plan_model",
+            "build",
+            "technical_qa",
+            "visual_qa",
+            "godot_smoke",
+            "release_prepare",
+            "publish",
+            "godot_export"
+          ]
+        },
+        "subject_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "input_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "minItems": 0
+        },
+        "depends_on": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+          },
+          "minItems": 0
+        },
+        "idempotency_key": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "status": {
+          "enum": [
+            "queued",
+            "running",
+            "retry_wait",
+            "paused",
+            "cancel_requested",
+            "cancelled",
+            "succeeded",
+            "failed",
+            "unknown_outcome",
+            "superseded"
+          ]
+        },
+        "row_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "active_attempt_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "attempts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/JobAttempt"
+          },
+          "minItems": 0
+        },
+        "max_attempts": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "not_before": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "output_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "minItems": 0
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "job_id",
+        "project_id",
+        "job_type",
+        "subject_id",
+        "input_refs",
+        "depends_on",
+        "idempotency_key",
+        "status",
+        "row_version",
+        "active_attempt_id",
+        "attempts",
+        "max_attempts",
+        "not_before",
+        "created_at",
+        "updated_at",
+        "output_refs",
+        "error_code"
+      ],
+      "additionalProperties": false
+    },
+    "StyleProfileRecord": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": "0.1"
+        },
+        "kind": {
+          "const": "style_profile"
+        },
+        "project_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "entity_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "revision_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "parent_revision_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "input_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "minItems": 0
+        },
+        "payload": {
+          "$ref": "#/$defs/StyleProfile"
+        }
+      },
+      "required": [
+        "schema_version",
+        "kind",
+        "project_id",
+        "entity_id",
+        "revision_id",
+        "parent_revision_id",
+        "created_at",
+        "input_refs",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "SceneReferenceRecord": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": "0.1"
+        },
+        "kind": {
+          "const": "scene_reference"
+        },
+        "project_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "entity_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "revision_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "parent_revision_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "input_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "minItems": 0
+        },
+        "payload": {
+          "$ref": "#/$defs/SceneReference"
+        }
+      },
+      "required": [
+        "schema_version",
+        "kind",
+        "project_id",
+        "entity_id",
+        "revision_id",
+        "parent_revision_id",
+        "created_at",
+        "input_refs",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "AssetManifestRecord": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": "0.1"
+        },
+        "kind": {
+          "const": "asset_manifest"
+        },
+        "project_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "entity_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "revision_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "parent_revision_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "input_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "minItems": 0
+        },
+        "payload": {
+          "$ref": "#/$defs/AssetManifest"
+        }
+      },
+      "required": [
+        "schema_version",
+        "kind",
+        "project_id",
+        "entity_id",
+        "revision_id",
+        "parent_revision_id",
+        "created_at",
+        "input_refs",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "AssetSpecRecord": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": "0.1"
+        },
+        "kind": {
+          "const": "asset_spec"
+        },
+        "project_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "entity_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "revision_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "parent_revision_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "input_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "minItems": 0
+        },
+        "payload": {
+          "$ref": "#/$defs/AssetSpec"
+        }
+      },
+      "required": [
+        "schema_version",
+        "kind",
+        "project_id",
+        "entity_id",
+        "revision_id",
+        "parent_revision_id",
+        "created_at",
+        "input_refs",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "ReferenceSetRecord": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": "0.1"
+        },
+        "kind": {
+          "const": "reference_set"
+        },
+        "project_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "entity_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "revision_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "parent_revision_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "input_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "minItems": 0
+        },
+        "payload": {
+          "$ref": "#/$defs/ReferenceSet"
+        }
+      },
+      "required": [
+        "schema_version",
+        "kind",
+        "project_id",
+        "entity_id",
+        "revision_id",
+        "parent_revision_id",
+        "created_at",
+        "input_refs",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "ModelPlanRecord": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": "0.1"
+        },
+        "kind": {
+          "const": "model_plan"
+        },
+        "project_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "entity_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "revision_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "parent_revision_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "input_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "minItems": 0
+        },
+        "payload": {
+          "$ref": "#/$defs/ModelPlan"
+        }
+      },
+      "required": [
+        "schema_version",
+        "kind",
+        "project_id",
+        "entity_id",
+        "revision_id",
+        "parent_revision_id",
+        "created_at",
+        "input_refs",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "AssetRevisionRecord": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": "0.1"
+        },
+        "kind": {
+          "const": "asset_revision"
+        },
+        "project_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "entity_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "revision_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "parent_revision_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "input_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "minItems": 0
+        },
+        "payload": {
+          "$ref": "#/$defs/AssetRevision"
+        }
+      },
+      "required": [
+        "schema_version",
+        "kind",
+        "project_id",
+        "entity_id",
+        "revision_id",
+        "parent_revision_id",
+        "created_at",
+        "input_refs",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "QAReportRecord": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": "0.1"
+        },
+        "kind": {
+          "const": "qa_report"
+        },
+        "project_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "entity_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "revision_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "parent_revision_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "input_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "minItems": 0
+        },
+        "payload": {
+          "$ref": "#/$defs/QAReport"
+        }
+      },
+      "required": [
+        "schema_version",
+        "kind",
+        "project_id",
+        "entity_id",
+        "revision_id",
+        "parent_revision_id",
+        "created_at",
+        "input_refs",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "ReviewDecisionRecord": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": "0.1"
+        },
+        "kind": {
+          "const": "review_decision"
+        },
+        "project_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "entity_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "revision_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "parent_revision_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "input_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "minItems": 0
+        },
+        "payload": {
+          "$ref": "#/$defs/ReviewDecision"
+        }
+      },
+      "required": [
+        "schema_version",
+        "kind",
+        "project_id",
+        "entity_id",
+        "revision_id",
+        "parent_revision_id",
+        "created_at",
+        "input_refs",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "ReleaseCandidateRecord": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": "0.1"
+        },
+        "kind": {
+          "const": "release_candidate"
+        },
+        "project_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "entity_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "revision_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "parent_revision_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "input_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "minItems": 0
+        },
+        "payload": {
+          "$ref": "#/$defs/ReleaseCandidate"
+        }
+      },
+      "required": [
+        "schema_version",
+        "kind",
+        "project_id",
+        "entity_id",
+        "revision_id",
+        "parent_revision_id",
+        "created_at",
+        "input_refs",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "PublishedAssetRecord": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": "0.1"
+        },
+        "kind": {
+          "const": "published_asset"
+        },
+        "project_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "entity_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "revision_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "parent_revision_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "input_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "minItems": 0
+        },
+        "payload": {
+          "$ref": "#/$defs/PublishedAsset"
+        }
+      },
+      "required": [
+        "schema_version",
+        "kind",
+        "project_id",
+        "entity_id",
+        "revision_id",
+        "parent_revision_id",
+        "created_at",
+        "input_refs",
+        "payload"
+      ],
+      "additionalProperties": false
+    },
+    "SceneLayoutRecord": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": "0.1"
+        },
+        "kind": {
+          "const": "scene_layout"
+        },
+        "project_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "entity_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "revision_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+        },
+        "parent_revision_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{1,79}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "input_refs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "minItems": 0
+        },
+        "payload": {
+          "$ref": "#/$defs/SceneLayout"
+        }
+      },
+      "required": [
+        "schema_version",
+        "kind",
+        "project_id",
+        "entity_id",
+        "revision_id",
+        "parent_revision_id",
+        "created_at",
+        "input_refs",
+        "payload"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

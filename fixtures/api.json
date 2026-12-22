@@ -1,0 +1,600 @@
+[
+  {
+    "command": "new_revision",
+    "payload": {
+      "kind": "style_profile",
+      "entity_id": "sample",
+      "base_ref": {
+        "kind": "style_profile",
+        "entity_id": "sample",
+        "revision_id": "sample",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "input_refs": [],
+      "payload": {
+        "name": "sample",
+        "art_direction": "sample",
+        "negative_constraints": [
+          "sample"
+        ],
+        "palette": [
+          "#aaaaaa"
+        ],
+        "geometry_style": "sample",
+        "material_style": "sample",
+        "character_heads": 1,
+        "camera": {
+          "pitch_degrees": 0,
+          "yaw_degrees": -180,
+          "projection": "orthographic"
+        },
+        "unit": "m",
+        "target": "godot4",
+        "budgets": [
+          {
+            "category": "building",
+            "max_triangles": 1,
+            "max_texture_edge": 1,
+            "lod_required": false
+          }
+        ],
+        "reference_images": []
+      },
+      "expected_row_version": 0
+    }
+  },
+  {
+    "command": "new_revision",
+    "payload": {
+      "kind": "scene_reference",
+      "entity_id": "sample",
+      "base_ref": {
+        "kind": "style_profile",
+        "entity_id": "sample",
+        "revision_id": "sample",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "input_refs": [],
+      "payload": {
+        "style": {
+          "kind": "style_profile",
+          "entity_id": "sample",
+          "revision_id": "sample",
+          "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "title": "sample",
+        "prompt": "sample",
+        "negative_prompt": "sample",
+        "image": {
+          "role": "sample",
+          "relative_path": "sample",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 1,
+          "mime": "sample"
+        },
+        "width_px": 1,
+        "height_px": 1,
+        "provenance": {
+          "source_type": "user",
+          "source_label": "sample",
+          "rights": "owned",
+          "evidence": [],
+          "provider": "sample",
+          "model": "sample",
+          "prompt_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "expected_row_version": 0
+    }
+  },
+  {
+    "command": "new_revision",
+    "payload": {
+      "kind": "asset_manifest",
+      "entity_id": "sample",
+      "base_ref": {
+        "kind": "style_profile",
+        "entity_id": "sample",
+        "revision_id": "sample",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "input_refs": [],
+      "payload": {
+        "scene": {
+          "kind": "style_profile",
+          "entity_id": "sample",
+          "revision_id": "sample",
+          "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "definitions": [
+          {
+            "asset_id": "sample",
+            "name": "sample",
+            "category": "building",
+            "spec": {
+              "kind": "style_profile",
+              "entity_id": "sample",
+              "revision_id": "sample",
+              "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            "priority": "P0",
+            "disposition": "include",
+            "variant_of": "sample"
+          }
+        ],
+        "instances": []
+      },
+      "expected_row_version": 0
+    }
+  },
+  {
+    "command": "new_revision",
+    "payload": {
+      "kind": "asset_spec",
+      "entity_id": "sample",
+      "base_ref": {
+        "kind": "style_profile",
+        "entity_id": "sample",
+        "revision_id": "sample",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "input_refs": [],
+      "payload": {
+        "asset_id": "sample",
+        "name": "sample",
+        "category": "building",
+        "style": {
+          "kind": "style_profile",
+          "entity_id": "sample",
+          "revision_id": "sample",
+          "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "scene": {
+          "kind": "style_profile",
+          "entity_id": "sample",
+          "revision_id": "sample",
+          "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "regions": [],
+        "observations": [
+          "sample"
+        ],
+        "inferences": [],
+        "dimensions_m": {
+          "width": 0.001,
+          "depth": 0.001,
+          "height": 0.001,
+          "tolerance_fraction": 0,
+          "basis": "estimated"
+        },
+        "required_components": [
+          "sample"
+        ],
+        "excluded_components": [],
+        "reference_views": [],
+        "reference_mode": "generate",
+        "build_route": "procedural",
+        "triangle_budget": 1,
+        "texture_max_edge": 1,
+        "collision_policy": "none",
+        "lod_required": false,
+        "origin": "base_center",
+        "orientation": "blender_z_up_front_minus_y",
+        "provenance": [
+          {
+            "source_type": "user",
+            "source_label": "sample",
+            "rights": "owned",
+            "evidence": [],
+            "provider": "sample",
+            "model": "sample",
+            "prompt_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ]
+      },
+      "expected_row_version": 0
+    }
+  },
+  {
+    "command": "new_revision",
+    "payload": {
+      "kind": "reference_set",
+      "entity_id": "sample",
+      "base_ref": {
+        "kind": "style_profile",
+        "entity_id": "sample",
+        "revision_id": "sample",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "input_refs": [],
+      "payload": {
+        "spec": {
+          "kind": "style_profile",
+          "entity_id": "sample",
+          "revision_id": "sample",
+          "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "style": {
+          "kind": "style_profile",
+          "entity_id": "sample",
+          "revision_id": "sample",
+          "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "background": "#aaaaaa",
+        "views": [
+          {
+            "view": "original",
+            "image": {
+              "role": "sample",
+              "relative_path": "sample",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "bytes": 1,
+              "mime": "sample"
+            },
+            "source_anchor_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "provenance": {
+              "source_type": "user",
+              "source_label": "sample",
+              "rights": "owned",
+              "evidence": [],
+              "provider": "sample",
+              "model": "sample",
+              "prompt_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          }
+        ]
+      },
+      "expected_row_version": 0
+    }
+  },
+  {
+    "command": "new_revision",
+    "payload": {
+      "kind": "model_plan",
+      "entity_id": "sample",
+      "base_ref": {
+        "kind": "style_profile",
+        "entity_id": "sample",
+        "revision_id": "sample",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "input_refs": [],
+      "payload": {
+        "spec": {
+          "kind": "style_profile",
+          "entity_id": "sample",
+          "revision_id": "sample",
+          "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "style": {
+          "kind": "style_profile",
+          "entity_id": "sample",
+          "revision_id": "sample",
+          "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "references": {
+          "kind": "style_profile",
+          "entity_id": "sample",
+          "revision_id": "sample",
+          "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "dsl_version": "0.1-candidate",
+        "route": "procedural",
+        "builder_id": "sample",
+        "builder_version": "sample",
+        "seed": 0,
+        "materials": [],
+        "operations": [],
+        "external_input": {
+          "role": "sample",
+          "relative_path": "sample",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "bytes": 1,
+          "mime": "sample"
+        },
+        "notes": "sample"
+      },
+      "expected_row_version": 0
+    }
+  },
+  {
+    "command": "new_revision",
+    "payload": {
+      "kind": "scene_layout",
+      "entity_id": "sample",
+      "base_ref": {
+        "kind": "style_profile",
+        "entity_id": "sample",
+        "revision_id": "sample",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "input_refs": [],
+      "payload": {
+        "scene": {
+          "kind": "style_profile",
+          "entity_id": "sample",
+          "revision_id": "sample",
+          "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        },
+        "unit": "m",
+        "coordinate_space": "blender_z_up_front_minus_y",
+        "instances": [
+          {
+            "instance_id": "sample",
+            "published_asset": {
+              "kind": "style_profile",
+              "entity_id": "sample",
+              "revision_id": "sample",
+              "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            },
+            "position_m": [
+              1,
+              1,
+              1
+            ],
+            "rotation_deg_xyz": [
+              1,
+              1,
+              1
+            ],
+            "scale_xyz": [
+              1,
+              1,
+              1
+            ]
+          }
+        ]
+      },
+      "expected_row_version": 0
+    }
+  },
+  {
+    "command": "suggest_style",
+    "payload": {
+      "brief": "sample",
+      "source_artifacts": []
+    }
+  },
+  {
+    "command": "generate_scene",
+    "payload": {
+      "style_ref": {
+        "kind": "style_profile",
+        "entity_id": "sample",
+        "revision_id": "sample",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "brief": "sample",
+      "source_artifacts": [],
+      "prompt_overrides": "sample"
+    }
+  },
+  {
+    "command": "extract_manifest",
+    "payload": {
+      "scene_ref": {
+        "kind": "style_profile",
+        "entity_id": "sample",
+        "revision_id": "sample",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "instructions": "sample"
+    }
+  },
+  {
+    "command": "generate_references",
+    "payload": {
+      "spec_ref": {
+        "kind": "style_profile",
+        "entity_id": "sample",
+        "revision_id": "sample",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "views": [
+        "original"
+      ],
+      "anchor_ref": {
+        "kind": "style_profile",
+        "entity_id": "sample",
+        "revision_id": "sample",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "per_view_prompts": [
+        {
+          "view": "original",
+          "prompt": "sample"
+        }
+      ]
+    }
+  },
+  {
+    "command": "generate_plan",
+    "payload": {
+      "spec_ref": {
+        "kind": "style_profile",
+        "entity_id": "sample",
+        "revision_id": "sample",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "style_ref": {
+        "kind": "style_profile",
+        "entity_id": "sample",
+        "revision_id": "sample",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "reference_ref": {
+        "kind": "style_profile",
+        "entity_id": "sample",
+        "revision_id": "sample",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "route": "procedural",
+      "instructions": "sample"
+    }
+  },
+  {
+    "command": "queue_build",
+    "payload": {
+      "plan_ref": {
+        "kind": "style_profile",
+        "entity_id": "sample",
+        "revision_id": "sample",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "rerun_nonce": "sample"
+    }
+  },
+  {
+    "command": "submit_review",
+    "payload": {
+      "gate": "style",
+      "target_ref": {
+        "kind": "style_profile",
+        "entity_id": "sample",
+        "revision_id": "sample",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "decision": "approve",
+      "reason": "sample",
+      "evidence_refs": [],
+      "waived_advisory_codes": [],
+      "expected_row_version": 0
+    }
+  },
+  {
+    "command": "create_edit_session",
+    "payload": {
+      "base_model_ref": {
+        "kind": "style_profile",
+        "entity_id": "sample",
+        "revision_id": "sample",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected_row_version": 0
+    }
+  },
+  {
+    "command": "submit_edit",
+    "payload": {
+      "session_id": "sample",
+      "base_model_ref": {
+        "kind": "style_profile",
+        "entity_id": "sample",
+        "revision_id": "sample",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "artifact_ref": {
+        "role": "sample",
+        "relative_path": "sample",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "bytes": 1,
+        "mime": "sample"
+      },
+      "note": "sample",
+      "expected_row_version": 0
+    }
+  },
+  {
+    "command": "prepare_release",
+    "payload": {
+      "asset_revision_ref": {
+        "kind": "style_profile",
+        "entity_id": "sample",
+        "revision_id": "sample",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "model_approval_ref": {
+        "kind": "style_profile",
+        "entity_id": "sample",
+        "revision_id": "sample",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "technical_qa_ref": {
+        "kind": "style_profile",
+        "entity_id": "sample",
+        "revision_id": "sample",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "visual_qa_ref": {
+        "kind": "style_profile",
+        "entity_id": "sample",
+        "revision_id": "sample",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "godot_qa_ref": {
+        "kind": "style_profile",
+        "entity_id": "sample",
+        "revision_id": "sample",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected_row_version": 0
+    }
+  },
+  {
+    "command": "publish",
+    "payload": {
+      "candidate_ref": {
+        "kind": "style_profile",
+        "entity_id": "sample",
+        "revision_id": "sample",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "publication_approval_ref": {
+        "kind": "style_profile",
+        "entity_id": "sample",
+        "revision_id": "sample",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected_row_version": 0
+    }
+  },
+  {
+    "command": "job_action",
+    "payload": {
+      "job_id": "sample",
+      "action": "pause",
+      "reason": "sample",
+      "expected_row_version": 0,
+      "rerun_nonce": "sample",
+      "evidence_refs": []
+    }
+  },
+  {
+    "command": "import_artifact_meta",
+    "payload": {
+      "file_name": "sample",
+      "mime": "sample",
+      "expected_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "expected_bytes": 1,
+      "provenance": {
+        "source_type": "user",
+        "source_label": "sample",
+        "rights": "owned",
+        "evidence": [],
+        "provider": "sample",
+        "model": "sample",
+        "prompt_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "command": "export_godot",
+    "payload": {
+      "published_refs": [
+        {
+          "kind": "style_profile",
+          "entity_id": "sample",
+          "revision_id": "sample",
+          "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      ],
+      "layout_ref": {
+        "kind": "style_profile",
+        "entity_id": "sample",
+        "revision_id": "sample",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "destination_profile_id": "sample"
+    }
+  }
+]

@@ -1,0 +1,91 @@
+{
+  "schema_version": "0.1",
+  "kind": "model_plan",
+  "project_id": "prj_sakura",
+  "entity_id": "plan_P05",
+  "revision_id": "rev_001",
+  "parent_revision_id": null,
+  "created_at": "2026-12-22T03:00:00Z",
+  "input_refs": [
+    {
+      "kind": "asset_spec",
+      "entity_id": "P05",
+      "revision_id": "rev_001",
+      "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "kind": "style_profile",
+      "entity_id": "style_sakura",
+      "revision_id": "rev_001",
+      "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "kind": "reference_set",
+      "entity_id": "refs_P05",
+      "revision_id": "rev_001",
+      "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  ],
+  "payload": {
+    "spec": {
+      "kind": "asset_spec",
+      "entity_id": "P05",
+      "revision_id": "rev_001",
+      "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "style": {
+      "kind": "style_profile",
+      "entity_id": "style_sakura",
+      "revision_id": "rev_001",
+      "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "references": {
+      "kind": "reference_set",
+      "entity_id": "refs_P05",
+      "revision_id": "rev_001",
+      "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "dsl_version": "0.1-candidate",
+    "route": "procedural",
+    "builder_id": "primitive_builder",
+    "builder_version": "0.1",
+    "seed": 42,
+    "materials": [
+      {
+        "material_id": "red_body",
+        "base_color": "#B74843",
+        "roughness": 0.7,
+        "metallic": 0.0,
+        "alpha_mode": "opaque",
+        "base_color_texture": null
+      }
+    ],
+    "operations": [
+      {
+        "op_id": "op_body",
+        "op": "box",
+        "component_id": "body",
+        "material_id": "red_body",
+        "location_m": [
+          0,
+          0,
+          0.925
+        ],
+        "rotation_deg_xyz": [
+          0,
+          0,
+          0
+        ],
+        "params": {
+          "size_m": [
+            0.95,
+            0.75,
+            1.85
+          ]
+        }
+      }
+    ],
+    "external_input": null,
+    "notes": "仅展示候选 DSL 箱体操作；不完整资产，不可进入构建或批准。"
+  }
+}
