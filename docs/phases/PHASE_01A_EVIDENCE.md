@@ -12,7 +12,7 @@ scripts/start.sh
 scripts/status.sh
 ```
 
-访问 http://127.0.0.1:8766 。打开启动提示的一次性配对文件（默认 .local/pair.key），将内容粘贴到密码框。服务端核验后删除文件，发送 HttpOnly SameSite=Strict 会话 cookie。会话在内存中保留 12 小时。重启、过期或更换浏览器须执行 scripts/stop.sh 再启动并重新配对。日志位于数据目录 studio.log。停止使用相同 DATA_ROOT。
+访问 http://127.0.0.1:8766 。打开启动提示的一次性配对文件（默认 .local/pair.key），将内容粘贴到密码框。服务端核验后删除文件，发送 HttpOnly SameSite=Strict 会话 cookie。会话在内存中保留 12 小时。配对码 5 分钟内有效。过期或更换浏览器执行 scripts/pair.sh，读取新文件，无需停服。日志位于数据目录 studio.log。停止使用相同 DATA_ROOT。
 
 ## 边界与决策
 
@@ -23,7 +23,7 @@ scripts/status.sh
 
 ## 可重现测试
 
-从暂存树用 git checkout-index 导出独立空目录，重新执行 scripts/setup.sh，TypeScript 检查和 Vite 构建成功。以下命令均退出 0。浏览器使用本机已有 Playwright Chromium headless shell 1243。其他环境设置 CHROME_BIN 为已有兼容 Chromium 可执行文件，或使用 Playwright 默认浏览器。Smoke 占用 8766，先停止日常实例。测试独立创建系统临时数据目录，保留该目录供核验，会刷新下方截图。
+从暂存树用 git checkout-index 导出独立空目录，重新执行 scripts/setup.sh，TypeScript 检查和 Vite 构建成功。以下命令均退出 0。浏览器使用本机已有 Playwright Chromium headless shell 1243。其他环境设置 CHROME_BIN 为已有兼容 Chromium 可执行文件，或使用 Playwright 默认浏览器。初版 Smoke 占用 8766，补丁默认使用独立 18766。测试独立创建系统临时数据目录，保留该目录供核验，仅设置 SCREENSHOTS=1 时刷新下方截图。
 
 ```sh
 .venv/bin/python -B -m unittest discover -s tests/contract
@@ -48,3 +48,29 @@ CHROME_BIN="$(echo ~/Library/Caches/ms-playwright/chromium_headless_shell-1243/*
 ## 未验证与下一阶段依赖
 
 实测 Blender 4.5.1 LTS 版本可读，未找到 Godot。未测 Safari、多用户、Linux、断电、系统级攻击或高并发。工作区只显示空态，未运行建模、引擎导入、付费接口、资产审核、发布或部署。01B 需单独授权并确认 P05 规格、预算、授权素材、Godot 路径和版本，再接入独立 Worker、持久任务、真实 GLB 和人工门。Asset DSL 仍为 Candidate。
+
+## Phase 01A.1 二审补丁
+
+最新受测代码 SHA 为 `e2cd198321bb8611f41c862a542ffb4dbd539acd`。后续证据提交仅更新本文件，分支最新 SHA 用 git rev-parse HEAD 获取。上方截图为 01A 初版。未修改 contracts/v0.1。
+
+|审核问题与根因|修正位置与策略|实际回归证据|
+|---|---|---|
+|每次 fetch 换键，丢失响应会重复创建|apps/web/requests.ts 与 main.tsx 先存键、路径、方法、原始 body 或版本，再发送。15 秒超时。冲突按 key_conflict 和版本分开提示。网络、超时和服务异常保留请求，禁止自动重发|smoke.mjs 连续两次 requestSubmit 只发一次。Playwright 取得真实 201 后断开响应，页面显示网络错误。刷新提示待确认，手动提交的键和 body 完全一致。列表一条，后续停服查询全表也仅一条|
+|异步返回无顺序保护，单个 busy 提早清零|useRequests 使用读取代次、活动计数和同步写锁，旧响应及错误失效。取消只放弃客户端重试信息，不能撤销事务|真实 First 响应暂扣，快速打开 Second 后释放 First，等加载结束并刷新仍显示 Second|
+|启动时生成的码无过期与续配|apps/api/pairing.py 以私有目录文件锁和原子替换轮换，scripts/pair.sh 核验本机进程，旧码立即失效，不撤销有效会话。请求时清理过期会话，无 HTTP 发码入口|test_repair 用时间偏移检查码过期、已用码、轮换、12 小时会话过期及恢复。浏览器运行 CLI 后核对 PID 不变，清 cookie 重新配对|
+|PRAGMA 无法充分证明业务库可写|packages/storage/local.py 对 receipts 做实际 INSERT 后回滚，异常由事务上下文回滚|test_probe_rollback_and_failure 核对成功探测后回执行数，SQLite 触发器拒写时 ready 503、health 200、项目仍可读|
+
+同一标签页通过 sessionStorage 恢复单个待确认项目写入，不保存配对码、会话或 CSRF。改名输入发生变化再提交会使用新键。明确取消后另开操作使用新键。关闭标签页或清除存储可能丢失重试信息，先核对项目再发起新操作。旧版进程首次升级需加载新代码，此后换码无需重启。
+
+### Mac 复测
+
+在已完成 scripts/setup.sh 的仓库根目录运行。测试使用独立临时根目录，未操作日常实例。
+
+```sh
+npm --prefix apps/web run build
+.venv/bin/python -B -m unittest discover -s tests/contract
+.venv/bin/python -B -m unittest discover -s tests/local
+CHROME_BIN="$(echo ~/Library/Caches/ms-playwright/chromium_headless_shell-1243/*/chrome-headless-shell)" node apps/web/smoke.mjs
+```
+
+最终执行退出码均为 0。TypeScript 与 Vite 通过，契约 8/8，本地 8/8（原 6 项及新增 2 项），Chromium 在 18766 完成原流程及上述回归。未实际等待 12 小时，未注入物理磁盘满、跨标签并发或 Safari 故障，未执行 01B。
