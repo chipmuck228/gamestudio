@@ -67,6 +67,7 @@ function App() {
     [name, setName] = useState(""),
     [tools, setTools] = useState<Record<string, any>>(),
     [styleMode, setStyleMode] = useState<{ mode: string; hint: string }>(),
+    [styleDirty, setStyleDirty] = useState(false),
     [status, setStatus] = useState("");
   async function api(path: string, op?: Mutation, retry = false) {
     const ticket = generation.current;
@@ -189,6 +190,12 @@ function App() {
     });
   }, []);
   function navigate(i: number) {
+    if (
+      styleDirty &&
+      i !== view &&
+      !confirm("当前风格有未保存修改，离开将丢弃这些修改。继续？")
+    )
+      return;
     invalidate();
     setView(i);
     setError("");
@@ -508,6 +515,7 @@ function App() {
                   key={"style" + current.project_id}
                   pid={current.project_id}
                   csrf={csrf}
+                  onDirty={setStyleDirty}
                 />
               ) : view === 9 && current ? (
                 <>

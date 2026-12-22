@@ -25,7 +25,15 @@ const categories =
   "building vegetation prop infrastructure vehicle character ground other".split(
     " ",
   );
-export function Style({ pid, csrf }: { pid: string; csrf: string }) {
+export function Style({
+  pid,
+  csrf,
+  onDirty,
+}: {
+  pid: string;
+  csrf: string;
+  onDirty?: (dirty: boolean) => void;
+}) {
   const url = "/api/v1/projects/" + pid + "/styles";
   const [s, set] = useState<any>(),
     [d, edit] = useState(blank),
@@ -68,7 +76,6 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
     if (
       !force &&
       dirty &&
-      x?.ref?.revision_id !== ref?.revision_id &&
       !confirm("当前有未保存修改，切换将丢弃这些修改。继续？")
     )
       return;
@@ -185,6 +192,25 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
     const timer = setTimeout(() => load().catch((e) => error(e.message)), 1200);
     return () => clearTimeout(timer);
   }, [s, busy, pending]);
+  const original = s?.history.find(
+    (x: any) => x.ref.revision_id === ref?.revision_id,
+  );
+  const dirty = ref
+    ? !!original && JSON.stringify(original.record.payload) !== JSON.stringify(d)
+    : JSON.stringify(d) !== JSON.stringify(blank());
+  useEffect(() => {
+    onDirty?.(dirty);
+    return () => onDirty?.(false);
+  }, [dirty]);
+  useEffect(() => {
+    if (!dirty) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [dirty]);
   if (!s) return <p>{err || "正在读取风格…"}</p>;
   const version = { expected_row_version: s.version },
     head = ref && s.heads[ref.entity_id],
@@ -192,11 +218,6 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
   const approved =
     ref && !old && s.reviews[ref.entity_id]?.decision === "approve";
   const patch = (x: Partial<typeof d>) => edit({ ...d, ...x });
-  const original = s.history.find(
-    (x: any) => x.ref.revision_id === ref?.revision_id,
-  );
-  const dirty =
-    original && JSON.stringify(original.record.payload) !== JSON.stringify(d);
   function review(decision: string) {
     if (
       decision === "approve" &&
@@ -230,12 +251,15 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
   const canGenerate = s.enabled;
   const showEmpty = versions.length === 0 && !drafting;
   const decisionOf = (x: any) => {
-    const review = s.history.find(
-      (h: any) =>
+    let decision = "";
+    for (const h of s.history) {
+      if (
         h.record.payload?.target?.revision_id === x.ref.revision_id &&
-        h.record.payload?.decision,
-    );
-    return review?.record.payload.decision;
+        h.record.payload?.decision
+      )
+        decision = h.record.payload.decision;
+    }
+    return decision;
   };
   const statusOf = (x: any) => {
     if (x.ref.revision_id === s.current?.revision_id) return "当前生效";
@@ -331,12 +355,14 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
           <div className="creative-actions">
             <button
               className="primary"
-              disabled={!canGenerate || !brief.trim()}
+              disabled={busy || !!pending || !canGenerate || !brief.trim()}
               onClick={suggest}
             >
-              生成风格建议
+              {busy ? "处理中…" : pending ? "待核对…" : "生成风格建议"}
             </button>
-            <button onClick={() => open()}>手工创建风格</button>
+            <button disabled={busy || !!pending} onClick={() => open()}>
+              手工创建风格
+            </button>
           </div>
           <p className="mode-note">{s.hint}</p>
         </section>
@@ -344,17 +370,25 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
         <div className="style-layout">
           <div className="style-list">
             <div className="style-list-head">
-              <button className="primary" onClick={() => open()}>
+              <button
+                className="primary"
+                disabled={busy || !!pending}
+                onClick={() => open()}
+              >
                 ＋ 新方向
               </button>
               {canGenerate && (
-                <button disabled={!brief.trim()} onClick={suggest}>
-                  生成建议
+                <button
+                  disabled={busy || !!pending || !brief.trim()}
+                  onClick={suggest}
+                >
+                  {busy ? "处理中…" : pending ? "待核对…" : "生成建议"}
                 </button>
               )}
               {canGenerate && (
                 <input
                   aria-label="生成建议简报"
+                  disabled={busy || !!pending}
                   placeholder="生成建议的简短描述"
                   value={brief}
                   onChange={(e) => typeBrief(e.target.value)}
@@ -367,6 +401,7 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
                 className={
                   "style-chip" + (x.ref.revision_id === ref?.revision_id ? " on" : "")
                 }
+                disabled={busy || !!pending}
                 onClick={() => open(x)}
               >
                 <b>{x.record.payload.name}</b>
@@ -397,7 +432,7 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
                     </span>
                   )}
                 </div>
-                <fieldset disabled={!!old}>
+                <fieldset disabled={busy || !!pending || !!old}>
                   <label>
                     风格名称
                     <input
@@ -617,7 +652,7 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
                   </details>
                   <button
                     className="primary"
-                    disabled={!d.name || !d.art_direction}
+                    disabled={busy || !!pending || !d.name || !d.art_direction}
                     onClick={() =>
                       send("records", "new_revision", {
                         ...version,
@@ -629,7 +664,7 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
                       })
                     }
                   >
-                    保存为新修订
+                    {busy ? "处理中…" : pending ? "待核对…" : "保存为新修订"}
                   </button>
                 </fieldset>
                 {ref && (
@@ -689,7 +724,7 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
                           },
                     ).map(([k, v]) => (
                       <button
-                        disabled={!reason.trim()}
+                        disabled={busy || !!pending || !reason.trim()}
                         key={k}
                         onClick={() => review(k)}
                       >
@@ -699,6 +734,7 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
                     {approved && (
                       <button
                         className="primary"
+                        disabled={busy || !!pending}
                         onClick={() =>
                           send("select", "select_style", {
                             ...version,

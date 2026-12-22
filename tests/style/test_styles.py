@@ -280,3 +280,27 @@ class Styles(test_api.unittest.TestCase):
             with self.store.transaction() as db, self.assertRaises(jobs.Fault):
                 jobs.guarded(db, j)
             self.assertEqual(self.read()["jobs"][0]["record"]["status"], "superseded")
+
+    def test_review_transitions(self):
+        self.save(0)
+        t = self.read()["history"][0]["ref"]
+        key = t["entity_id"]
+
+        def decision(v, d):
+            self.review(t, v, d)
+            return self.read()["reviews"][key]["decision"]
+
+        self.assertEqual(decision(1, "approve"), "approve")
+        self.post("select", "select_style", dict(target_ref=t, expected_row_version=2))
+        self.assertEqual(self.read()["current"], t)
+        self.assertEqual(decision(3, "revoke"), "revoke")
+        self.assertIsNone(self.read()["current"])
+        self.assertEqual(decision(4, "approve"), "approve")
+        self.post("select", "select_style", dict(target_ref=t, expected_row_version=5))
+        self.assertEqual(self.read()["current"], t)
+        self.assertEqual(decision(6, "revoke"), "revoke")
+        self.assertEqual(decision(7, "reject"), "reject")
+        self.assertEqual(decision(8, "approve"), "approve")
+        self.assertEqual(decision(9, "revoke"), "revoke")
+        self.assertEqual(decision(10, "request_changes"), "request_changes")
+        self.assertEqual(decision(11, "approve"), "approve")

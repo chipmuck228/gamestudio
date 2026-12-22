@@ -98,8 +98,8 @@ try {
   await click("保存为新修订");
   await chip("春日").nth(1).waitFor();
   await chip("春日").last().click();
-  p.on("dialog", (d) => d.accept());
   await p.locator(".review-box input").fill("确认性能预算与来源");
+  p.once("dialog", (d) => d.accept());
   await click("批准此版本");
   await click("选用为项目风格");
   await p.locator(".tag", { hasText: "当前生效" }).first().waitFor();
@@ -133,6 +133,32 @@ try {
   await p.locator(".diff-line").first().waitFor();
   await chip("春日").locator(".tag", { hasText: "当前生效" }).waitFor();
   await chip("夏夜").locator(".tag", { hasText: "草稿" }).waitFor();
+  // revoke overwrites approve in list/detail status
+  p.once("dialog", (d) => d.accept());
+  await chip("春日").last().click();
+  await p.locator(".review-box input").fill("撤销原因");
+  await click("撤销批准");
+  await chip("春日").locator(".tag", { hasText: "已撤销批准" }).waitFor();
+  await p.locator(".review-box input").fill("重新批准");
+  p.once("dialog", (d) => d.accept());
+  await click("批准此版本");
+  await click("选用为项目风格");
+  await p.locator(".tag", { hasText: "当前生效" }).first().waitFor();
+  // dirty protection: cancel keeps edits, accept switches
+  await chip("夏夜").last().click();
+  const budgetBefore = await p.locator(".advanced .strip").count();
+  await p.locator(".advanced").evaluate((el) => el.setAttribute("open", ""));
+  await click("＋ 分类");
+  p.once("dialog", (d) => d.dismiss());
+  await chip("春日").last().click();
+  assert.equal(await p.getByLabel("风格名称").inputValue(), "夏夜");
+  assert.equal(
+    await p.locator(".advanced .strip").count(),
+    budgetBefore + 1,
+  );
+  p.once("dialog", (d) => d.accept());
+  await chip("春日").last().click();
+  await chip("春日").locator(".tag", { hasText: "当前生效" }).waitFor();
   await p.reload();
   script("stop");
   script("start");
@@ -162,12 +188,22 @@ try {
     await p.getByText(/已登记 ·/).waitFor();
     assert.equal(requests, 1);
     assert.ok(
-      await p.getByRole("button", { name: "生成建议" }).isDisabled(),
+      await p
+        .locator(".style-list-head button")
+        .filter({ hasText: "待核对" })
+        .isDisabled(),
+    );
+    assert.ok(
+      await p.locator(".style-chip").first().isDisabled(),
     );
     await p.unroute("**/styles/suggest");
+    p.once("dialog", (d) => d.accept());
     await click("放弃本地记录");
     console.log("lost response reconciled after reload without replay");
 
+    await p.reload();
+    await title("Sakura Town · S1");
+    await click("风格建议");
     await chip("Synthetic · 春光").first().waitFor();
     await p.locator(".jobs-panel").waitFor();
     assert.equal(
@@ -180,6 +216,7 @@ try {
     await click("保存为新修订");
     await chip("新春").last().click();
     await p.locator(".review-box input").fill("测试确认");
+    p.once("dialog", (d) => d.accept());
     await click("批准此版本");
     await click("选用为项目风格");
     await p.locator(".tag", { hasText: "当前生效" }).first().waitFor();
