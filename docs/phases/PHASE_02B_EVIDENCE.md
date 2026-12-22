@@ -17,16 +17,16 @@
 
 `docs/phases/screens/scene.png`（已批准并选定的场景参考图）。
 
-## 尚未完成
+## 当前状态
 
-- Synthetic 场景生成的完整浏览器闭环（生成任务→候选图→比较→人工批准→人工选定）尚未跑通 Chromium；后端 `scene_jobs` 单元闭环已通过。
-- 图片写入/数据库提交的中断注入与重复提交恢复的独立子进程测试尚未补齐。
-- 真实收费图像生成仍关闭，记录为后续独立接入项。
+- 手工与 Synthetic 场景的完整 Chromium 闭环均已通过（上传/生成→预览→保存→人工批准→人工选定→重启恢复）。
+- 图片真实解码、可信资产登记、上传预览、Synthetic 自动刷新、任务暂停/恢复及模拟提交异常后的上传恢复均已通过。
+- 真实收费图像生成仍保持关闭，记录为后续独立接入项，不影响手工与 Synthetic 闭环。
 
 ## SHA
 
 - 受测代码 SHA：`f5ac6f88bf635954ad41f14d5cbc9042821cf1b5`
-- 最终 SHA：本证据提交（仅更新本文件）
+- 最终 SHA：`8c5900d4db2159beee046e7df2097d7e94d219f8`
 
 ## 02B.4 独立审核问题修复
 
@@ -52,4 +52,19 @@
 - Chromium：01A、02A 手工、01B Pilot 通过；02B 手工场景（含 naturalWidth>0）与 Synthetic 场景（生成→自动刷新→候选图→批准→选定→重启恢复）通过。
 
 - 受测代码 SHA：`e379ff1d7c3017bd8b14aa4e85faa51f43a214a6`
+- 最终 SHA：本证据提交（仅更新本文件）
+
+## 02B.4 第二轮定向修正
+
+- `/scenes/current` 与页面 `current_valid` 复用同一 `current_is_valid`（含图片存在与完整性）；已批准并选定场景图片被删/篡改后 current 返回 null，撤销批准不受阻。
+- 保存 SceneReference 时以服务端登记 Artifact 的真实宽高覆盖客户端宽高（320×180 权威）；伪造 1×1 被纠正并有回归测试。
+- 审核状态与依赖完整性分离：未批准场景显示草稿，仅绑定 Style 确实失效显示风格失效，仅图片缺失/损坏显示图片失效；列表与编辑区一致。
+- 不存在的 Ref 与非法 select 结构返回 404/422，不再 KeyError/StopIteration 500。
+
+### 回归
+
+- contract 8、local 8、style 30、scene 9、pilot 20 全通过；TypeScript/Vite 通过。
+- Chromium 01A、02A 手工、01B Pilot、02B 手工与 Synthetic 场景闭环通过；audit、gates、recovery、intent_faults 退出 0。
+
+- 受测代码 SHA：`9bd543687f3e6c7e052f3a85f43d4ac5d4b337f5`
 - 最终 SHA：本证据提交（仅更新本文件）
