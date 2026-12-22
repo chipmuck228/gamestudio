@@ -55,7 +55,7 @@ strong svg {
   width: 29px;
   height: 29px;
 }
-aside {
+.app-sidebar {
   position: fixed;
   inset: 0 auto 0 0;
   width: 250px;
@@ -66,7 +66,7 @@ aside {
   flex-direction: column;
   overflow: auto;
 }
-aside button {
+.app-sidebar button {
   background: none;
   width: 100%;
   justify-content: start;
@@ -483,8 +483,54 @@ form button {
   border-bottom: 1px solid #2b2f34;
   padding: 8px 0;
 }
+.mini-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+.revision-meta {
+  border-top: 1px solid #32363b;
+  margin-top: 16px;
+  padding-top: 12px;
+  color: #aeb5bf;
+  font-size: 13px;
+}
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #8fa5ad;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.diff-line {
+  color: #8fa5ad;
+  font-size: 12px;
+}
+.next-stage {
+  color: #c3ec9c;
+  border: 1px solid #2c3a2c;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.jobs-panel {
+  border: 1px solid #32363b;
+  border-radius: 10px;
+  margin-top: 22px;
+  padding: 10px 14px;
+}
+.jobs-panel summary {
+  cursor: pointer;
+  color: #b6e88b;
+  padding: 8px 0;
+}
+.job-row {
+  border-top: 1px solid #2b2f34;
+  padding: 10px 0;
+}
+.job-row button {
+  margin-right: 6px;
+}
 @media (max-width: 760px) {
-  aside {
+  .app-sidebar {
     position: static;
     width: auto;
     max-height: 220px;

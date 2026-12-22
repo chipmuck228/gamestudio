@@ -64,7 +64,14 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
         : "暂无回执，原请求仍可能已送达",
     );
   }
-  function open(x?: any) {
+  function open(x?: any, force = false) {
+    if (
+      !force &&
+      dirty &&
+      x?.ref?.revision_id !== ref?.revision_id &&
+      !confirm("当前有未保存修改，切换将丢弃这些修改。继续？")
+    )
+      return;
     pick(x?.ref ?? null);
     edit(x?.record.payload ?? blank());
     note("");
@@ -78,7 +85,7 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
     if (g !== generation.current) return;
     set(data);
     if (savedId)
-      open(data.history.find((x: any) => x.ref.revision_id === savedId));
+      open(data.history.find((x: any) => x.ref.revision_id === savedId), true);
   }
   useEffect(() => {
     (pending ? reconcile(pending) : load()).catch((e) => error(e.message));
@@ -222,9 +229,21 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
   };
   const canGenerate = s.enabled;
   const showEmpty = versions.length === 0 && !drafting;
+  const decisionOf = (x: any) => {
+    const review = s.history.find(
+      (h: any) =>
+        h.record.payload?.target?.revision_id === x.ref.revision_id &&
+        h.record.payload?.decision,
+    );
+    return review?.record.payload.decision;
+  };
   const statusOf = (x: any) => {
     if (x.ref.revision_id === s.current?.revision_id) return "当前生效";
-    if (s.reviews[x.ref.entity_id]?.decision === "approve") return "已批准";
+    const decision = decisionOf(x);
+    if (decision === "approve") return "已批准";
+    if (decision === "reject") return "已拒绝";
+    if (decision === "request_changes") return "退回修改";
+    if (decision === "revoke") return "已撤销批准";
     if (s.heads[x.ref.entity_id]?.revision_id !== x.ref.revision_id)
       return "历史版本";
     return "草稿";
@@ -323,7 +342,7 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
         </section>
       ) : (
         <div className="style-layout">
-          <aside className="style-list">
+          <div className="style-list">
             <div className="style-list-head">
               <button className="primary" onClick={() => open()}>
                 ＋ 新方向
@@ -359,7 +378,7 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
                 </div>
               </button>
             ))}
-          </aside>
+          </div>
           <div className="style-editor">
             {ref || drafting ? (
               <>
@@ -413,6 +432,26 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
                           <span>{c}</span>
                         </label>
                       ))}
+                    </div>
+                    <div className="mini-actions">
+                      <button
+                        type="button"
+                        disabled={d.palette.length >= 24}
+                        onClick={() =>
+                          patch({ palette: [...d.palette, "#ffffff"] })
+                        }
+                      >
+                        ＋ 色彩
+                      </button>
+                      <button
+                        type="button"
+                        disabled={d.palette.length === 1}
+                        onClick={() =>
+                          patch({ palette: d.palette.slice(0, -1) })
+                        }
+                      >
+                        移除末色
+                      </button>
                     </div>
                   </label>
                   <div className="strip">
@@ -541,9 +580,40 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
                               }
                             />
                           </label>
+                          <button
+                            type="button"
+                            disabled={d.budgets.length === 1}
+                            onClick={() =>
+                              patch({
+                                budgets: d.budgets.filter((_, j) => j !== i),
+                              })
+                            }
+                          >
+                            移除
+                          </button>
                         </div>
                       );
                     })}
+                    <button
+                      type="button"
+                      disabled={d.budgets.length >= 8}
+                      onClick={() =>
+                        patch({
+                          budgets: [
+                            ...d.budgets,
+                            {
+                              ...d.budgets[0],
+                              category: categories.find(
+                                (c) =>
+                                  !d.budgets.some((b) => b.category === c),
+                              )!,
+                            },
+                          ],
+                        })
+                      }
+                    >
+                      ＋ 分类
+                    </button>
                   </details>
                   <button
                     className="primary"
@@ -562,6 +632,43 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
                     保存为新修订
                   </button>
                 </fieldset>
+                {ref && (
+                  <div className="revision-meta">
+                    <p>
+                      {s.jobs.find(
+                        (j: any) =>
+                          j.record.output_refs[0]?.revision_id ===
+                          ref.revision_id,
+                      )?.provider ?? "人工编辑"}{" "}
+                      · {original?.record.created_at}
+                    </p>
+                    <p className="mono">{ref.content_sha256}</p>
+                    <label>
+                      对比历史版本
+                      <select
+                        value={compare}
+                        onChange={(e) => against(e.target.value)}
+                      >
+                        <option value="">不比较</option>
+                        {versions.map((x: any) => (
+                          <option key={x.ref.revision_id} value={x.ref.revision_id}>
+                            {x.record.payload.name} · {x.record.created_at}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {other &&
+                      Object.entries(d).map(
+                        ([k, v]) =>
+                          JSON.stringify(v) !== JSON.stringify(other[k]) && (
+                            <p className="diff-line" key={k}>
+                              {k} · {JSON.stringify(other[k])} →{" "}
+                              {JSON.stringify(v)}
+                            </p>
+                          ),
+                      )}
+                  </div>
+                )}
                 {ref && !old && !dirty && (
                   <div className="review-box">
                     <label>
@@ -604,16 +711,23 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
                     )}
                   </div>
                 )}
-                {s.history
-                  .filter(
-                    (x: any) =>
-                      x.record.payload.target?.revision_id === ref.revision_id,
-                  )
-                  .map((x: any) => (
-                    <p className="audit-line" key={x.ref.revision_id}>
-                      {x.record.payload.decision} · {x.record.payload.reason}
-                    </p>
-                  ))}
+                {ref && ref.revision_id === s.current?.revision_id && (
+                  <p className="next-stage">
+                    美术风格已选用。下一阶段「场景参考图」尚未开放。
+                  </p>
+                )}
+                {ref &&
+                  s.history
+                    .filter(
+                      (x: any) =>
+                        x.record.payload.target?.revision_id ===
+                        ref.revision_id,
+                    )
+                    .map((x: any) => (
+                      <p className="audit-line" key={x.ref.revision_id}>
+                        {x.record.payload.decision} · {x.record.payload.reason}
+                      </p>
+                    ))}
               </>
             ) : (
               <section className="stage-empty">
@@ -623,6 +737,65 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
             )}
           </div>
         </div>
+      )}
+      {s.jobs.length > 0 && (
+        <details className="jobs-panel">
+          <summary>生成任务与费用 · {s.jobs.length}</summary>
+          {s.jobs.map((j: any) => {
+            const r = j.record,
+              a = r.attempts.at(-1);
+            const actions: Record<string, string[]> = {
+              queued: ["pause", "cancel"],
+              paused: ["resume", "cancel"],
+              unknown_outcome: ["reconcile"],
+              budget_breach: ["acknowledge"],
+            };
+            return (
+              <div className="job-row" key={r.job_id}>
+                <p>
+                  <b>{j.provider}</b> · {r.status}
+                  {r.error_code ? " · " + r.error_code : ""} · {r.created_at}
+                </p>
+                <p>
+                  {j.model} · 预留{" "}
+                  {j.rates ? j.reserved / 1e9 + " USD" : j.reserved + " 测试额度"}{" "}
+                  · 未知占用{" "}
+                  {j.rates ? (j.hold || 0) / 1e9 + " USD" : "0"} · 估算{" "}
+                  {j.estimated_cost === null || j.estimated_cost === undefined
+                    ? "未知"
+                    : j.estimated_cost / 1e9 + " USD"}{" "}
+                  · {j.billing}
+                </p>
+                <p className="mono">
+                  {r.job_id} · {j.client_id || a?.provider_request_id || "—"}
+                </p>
+                {j.audit.map((row: string[], i: number) => (
+                  <p className="audit-line" key={i}>
+                    {row.join(" · ")}
+                  </p>
+                ))}
+                {actions[r.status]?.map((action) => (
+                  <button
+                    key={action}
+                    disabled={busy || !!pending}
+                    onClick={() =>
+                      send("action", "job_action", {
+                        job_id: r.job_id,
+                        action,
+                        reason: action,
+                        expected_row_version: r.row_version,
+                        rerun_nonce: null,
+                        evidence_refs: [],
+                      })
+                    }
+                  >
+                    {action}
+                  </button>
+                ))}
+              </div>
+            );
+          })}
+        </details>
       )}
     </div>
   );

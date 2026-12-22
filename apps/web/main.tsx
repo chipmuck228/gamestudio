@@ -323,7 +323,7 @@ function App() {
           : stages[view - 1];
   return (
     <>
-      <aside inert={!!modal}>
+      <aside className="app-sidebar" inert={!!modal}>
         {logo}
         <button
           className={view === -1 ? "on" : ""}

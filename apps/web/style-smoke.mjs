@@ -21,6 +21,8 @@ const browser = await chromium.launch({
 });
 const p = await browser.newPage({ viewport: { width: 1440, height: 920 } });
 p.setDefaultTimeout(10000);
+const pageErrors = [];
+p.on("pageerror", (e) => pageErrors.push(e.message));
 const click = (name) => p.getByRole("button", { name, exact: true }).click();
 const title = (name) =>
   p.getByRole("heading", { name, exact: true }).first().waitFor();
@@ -41,6 +43,18 @@ p.on("response", (r) => {
 try {
   script("start");
   await pair();
+  await title("创建第一个游戏项目");
+  for (const width of [1280, 1440, 1920]) {
+    await p.setViewportSize({ width, height: 900 });
+    assert.equal(await p.locator(".app-sidebar").isVisible(), true);
+    assert.equal(
+      await p.getByRole("button", { name: "全部项目" }).isVisible(),
+      true,
+    );
+    await click("全部项目");
+    await title("我的项目");
+  }
+  await p.setViewportSize({ width: 1440, height: 920 });
   await click("新建项目");
   await p.locator("input").fill("Sakura Town · S1");
   await p.locator("form button.primary").click();
@@ -89,6 +103,36 @@ try {
   await click("批准此版本");
   await click("选用为项目风格");
   await p.locator(".tag", { hasText: "当前生效" }).first().waitFor();
+  await click("＋ 新方向");
+  await p.getByLabel("风格名称").fill("夏夜");
+  await p.getByLabel("美术方向概述").fill("蓝紫夜色街道");
+  await click("保存为新修订");
+  await chip("夏夜").first().waitFor();
+  await chip("夏夜").last().click();
+  const paletteCount = await p.locator(".swatches input[type=color]").count();
+  await click("＋ 色彩");
+  assert.equal(
+    await p.locator(".swatches input[type=color]").count(),
+    paletteCount + 1,
+  );
+  await click("移除末色");
+  assert.equal(
+    await p.locator(".swatches input[type=color]").count(),
+    paletteCount,
+  );
+  await p.locator(".advanced").evaluate((el) => el.setAttribute("open", ""));
+  const budgetCount = await p.locator(".advanced .strip").count();
+  await click("＋ 分类");
+  assert.equal(
+    await p.locator(".advanced .strip").count(),
+    budgetCount + 1,
+  );
+  await p
+    .getByLabel("对比历史版本")
+    .selectOption({ index: 1 });
+  await p.locator(".diff-line").first().waitFor();
+  await chip("春日").locator(".tag", { hasText: "当前生效" }).waitFor();
+  await chip("夏夜").locator(".tag", { hasText: "草稿" }).waitFor();
   await p.reload();
   script("stop");
   script("start");
@@ -124,8 +168,12 @@ try {
     await click("放弃本地记录");
     console.log("lost response reconciled after reload without replay");
 
-    await generate();
     await chip("Synthetic · 春光").first().waitFor();
+    await p.locator(".jobs-panel").waitFor();
+    assert.equal(
+      await p.locator(".jobs-panel summary").isVisible(),
+      true,
+    );
     await chip("Synthetic · 春光").last().click();
     await shot("style-synthetic-proposal");
     await p.getByLabel("风格名称").fill("新春");
@@ -135,13 +183,15 @@ try {
     await click("批准此版本");
     await click("选用为项目风格");
     await p.locator(".tag", { hasText: "当前生效" }).first().waitFor();
+    const chipCount = await p.locator(".style-chip").count();
     await generate();
-    await chip("Synthetic · 春光").last().waitFor();
+    await p.locator(".style-chip").nth(chipCount).waitFor();
     await shot("style-synthetic");
     console.log(
       "synthetic generate edit approve select and independent second draft OK",
     );
   }
+  assert.deepEqual(pageErrors, []);
 } finally {
   await browser.close();
   script("stop");
