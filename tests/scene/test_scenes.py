@@ -195,6 +195,57 @@ class Scenes(test_api.unittest.TestCase):
         self.assertEqual(self.upload(jpeg[: len(jpeg) // 2], "image/jpeg").status_code, 422)
         self.assertEqual(self.upload(webp[: len(webp) // 2], "image/webp").status_code, 422)
 
+    def test_current_invalid_and_dimensions(self):
+        t = self.approve_style()
+        data = provider.png(320, 180)
+        art = self.upload(data).json()
+        pure = {k: art[k] for k in ("role", "relative_path", "sha256", "bytes", "mime")}
+        payload = self.scene(pure, style=t)
+        payload["width_px"] = 1
+        payload["height_px"] = 1
+        rec = self.post(
+            "records",
+            "new_revision",
+            dict(kind="scene_reference", entity_id=None, base_ref=None, input_refs=[], expected_row_version=0, payload=payload),
+        )
+        ref = self.c.get(self.url).json()["history"][0]["ref"]
+        saved = self.c.get(self.url).json()["history"][0]["record"]["payload"]
+        self.assertEqual((saved["width_px"], saved["height_px"]), (320, 180))
+        self.post(
+            "reviews",
+            "submit_review",
+            dict(target_ref=ref, decision="approve", gate="scene", reason="ok", evidence_refs=[], waived_advisory_codes=[], expected_row_version=1),
+            confirm="scene-production-" + ref["content_sha256"],
+        )
+        self.post("select", "select_scene", dict(target_ref=ref, expected_row_version=2))
+        self.assertEqual(self.c.get(self.url + "/current").json(), ref)
+        (self.store.files / art["relative_path"]).write_bytes(data + b"x")
+        self.assertIsNone(self.c.get(self.url + "/current").json())
+        # revoke still allowed with damaged image
+        self.post(
+            "reviews",
+            "submit_review",
+            dict(target_ref=ref, decision="revoke", gate="scene", reason="undo", evidence_refs=[], waived_advisory_codes=[], expected_row_version=3),
+        )
+        self.assertIsNone(self.c.get(self.url + "/current").json())
+
+    def test_draft_status_and_missing_ref(self):
+        t = self.approve_style()
+        data = provider.png(320, 180)
+        art = self.upload(data).json()
+        pure = {k: art[k] for k in ("role", "relative_path", "sha256", "bytes", "mime")}
+        self.post(
+            "records",
+            "new_revision",
+            dict(kind="scene_reference", entity_id=None, base_ref=None, input_refs=[], expected_row_version=0, payload=self.scene(pure, style=t)),
+        )
+        item = self.c.get(self.url).json()["history"][0]
+        self.assertFalse(item["approved"])
+        self.assertFalse(item["valid"])
+        self.assertIsNone(item["invalid_reason"])
+        missing = dict(kind="scene_reference", entity_id="nope", revision_id="r_nope", content_sha256="d"*64)
+        self.post("select", "select_scene", dict(target_ref=missing, expected_row_version=1), status=404)
+
     def test_artifact_integrity_and_isolation(self):
         t = self.approve_style()
         data = provider.png(320, 180)

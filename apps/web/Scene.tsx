@@ -184,11 +184,14 @@ export function Scene({
     return decision;
   };
   const statusOf = (x: any) => {
-    if (x?.valid === false) return x.invalid_reason === "image" ? "图片失效" : "风格失效";
     if (!x?.ref) return "草稿";
-    if (x.ref.revision_id === s.current?.revision_id) return "当前生效";
+    if (x.ref.revision_id === s.current?.revision_id && !s.current_valid) {
+      return x.invalid_reason === "image" ? "图片失效" : "风格失效";
+    }
     const dec = decisionOf(x);
-    if (dec === "approve") return "已批准";
+    if (dec === "approve") {
+      return x.ref.revision_id === s.current?.revision_id ? "当前生效" : "已批准";
+    }
     if (dec === "reject") return "已拒绝";
     if (dec === "request_changes") return "退回修改";
     if (dec === "revoke") return "已撤销批准";

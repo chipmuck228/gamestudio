@@ -30,6 +30,22 @@ def registered_artifact(db, pid, sha256):
     return json.loads(row[0])
 
 
+def current_is_valid(db, store, pid, ref):
+    if not ref or not scenes.valid(db, pid, ref):
+        return False
+    s = scenes.snapshot(db, pid)
+    scene_payload = next(
+        (x["record"]["payload"] for x in s["history"] if x["ref"] == ref), None
+    )
+    if scene_payload is None:
+        return False
+    try:
+        verify_artifact(store, pid, scene_payload["image"])
+        return True
+    except Fault:
+        return False
+
+
 def attach(app, store):
     base = "/api/v1/projects/{pid}/scenes"
 
@@ -42,32 +58,23 @@ def attach(app, store):
             state["style"] = style
             for item in state["history"]:
                 if item["ref"]["kind"] != "scene_reference":
-                    item["valid"] = True
+                    item["approved"] = False
+                    item["valid"] = False
                     item["invalid_reason"] = None
                     continue
-                style_ok = scenes.valid(db, pid, item["ref"])
-                image_ok = True
+                ap = scenes.approved(db, pid, item["ref"])
+                st = scenes.style_ok(db, pid, item["ref"])
                 try:
                     verify_artifact(store, pid, item["record"]["payload"]["image"])
+                    image_ok = True
                 except Fault:
                     image_ok = False
-                item["valid"] = style_ok and image_ok
+                item["approved"] = ap
+                item["valid"] = ap and st and image_ok
                 item["invalid_reason"] = None if item["valid"] else (
-                    "image" if style_ok else "style"
+                    "image" if ap and st else ("style" if ap and not st else None)
                 )
-            state["current_valid"] = bool(
-                state["current"] and scenes.valid(db, pid, state["current"])
-            )
-            if state["current"]:
-                try:
-                    scene_payload = next(
-                        x["record"]["payload"]
-                        for x in state["history"]
-                        if x["ref"] == state["current"]
-                    )
-                    verify_artifact(store, pid, scene_payload["image"])
-                except Fault:
-                    state["current_valid"] = False
+            state["current_valid"] = current_is_valid(db, store, pid, state["current"])
             return dict(
                 state,
                 jobs=[
@@ -84,7 +91,7 @@ def attach(app, store):
             get(db, request.state.actor, pid)
             s = scenes.snapshot(db, pid)
             ref = s["current"]
-            return ref if ref and scenes.valid(db, pid, ref) else None
+            return ref if current_is_valid(db, store, pid, ref) else None
 
     @app.get(base + "/artifacts/{sha256}/content")
     def artifact(pid: str, sha256: str, request: Request):
@@ -195,12 +202,22 @@ def attach(app, store):
                         409,
                     )
                     verify_artifact(store, pid, reg)
+                    body["payload"]["payload"]["width_px"] = reg["width_px"]
+                    body["payload"]["payload"]["height_px"] = reg["height_px"]
                 elif path == "select" or (path == "reviews" and body["payload"]["decision"] == "approve"):
+                    require(
+                        isinstance(body.get("payload"), dict)
+                        and isinstance(body["payload"].get("target_ref"), dict),
+                        "selection",
+                        422,
+                    )
                     target = body["payload"]["target_ref"]
                     s = scenes.snapshot(db, pid)
                     scene_payload = next(
-                        x["record"]["payload"] for x in s["history"] if x["ref"] == target
+                        (x["record"]["payload"] for x in s["history"] if x["ref"] == target),
+                        None,
                     )
+                    require(scene_payload is not None, "missing", 404)
                     reg = registered_artifact(db, pid, scene_payload["image"]["sha256"])
                     verify_artifact(store, pid, reg)
                 scenes.mutate(db, pid, actor, path, body, confirmation)

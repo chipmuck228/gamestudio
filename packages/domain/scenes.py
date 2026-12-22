@@ -84,16 +84,25 @@ def save(db, pid, s, scene, key=None, base=None, style_ref=None):
     return record(db, pid, s, "scene_reference", key or uid(), base, scene, [style_ref])
 
 
-def valid(db, pid, ref):
+def style_ok(db, pid, ref):
     s = snapshot(db, pid)
     if not ref or s["heads"].get(ref["entity_id"]) != ref:
-        return False
-    if s["reviews"].get(ref["entity_id"], {}).get("decision") != "approve":
         return False
     scene = next((x["record"]["payload"] for x in s["history"] if x["ref"] == ref), None)
     if scene is None:
         return False
     return approved_style(db, pid, scene["style"])
+
+
+def approved(db, pid, ref):
+    s = snapshot(db, pid)
+    if not ref or s["heads"].get(ref["entity_id"]) != ref:
+        return False
+    return s["reviews"].get(ref["entity_id"], {}).get("decision") == "approve"
+
+
+def valid(db, pid, ref):
+    return approved(db, pid, ref) and style_ok(db, pid, ref)
 
 
 def mutate(db, pid, actor, path, body, confirmation):
