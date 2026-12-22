@@ -1,3 +1,4 @@
+from packages.domain.styles import snapshot
 import json
 from dataclasses import asdict
 from packages.domain.project import Project, Fault
@@ -15,7 +16,7 @@ def get(db, actor, pid, write=False):
         raise Fault(403, "forbidden")
     if row["archived"]:
         raise Fault(404, "archived")
-    return Project(*tuple(row)[:4])
+    return Project(*tuple(row)[:4],style_head=snapshot(db,pid)["current"])
 
 
 def page(db, actor, cursor, limit):
@@ -36,7 +37,7 @@ def page(db, actor, cursor, limit):
         (actor, *start, limit + 1),
     ).fetchall()
     return dict(
-        items=[asdict(Project(*r)) for r in rows[:limit]],
+        items=[asdict(Project(*r,style_head=snapshot(db,r[0])["current"])) for r in rows[:limit]],
         next_cursor=rows[limit - 1][0] if len(rows) > limit else None,
     )
 

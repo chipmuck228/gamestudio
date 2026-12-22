@@ -157,7 +157,8 @@ def build(store, port, coordinator=None):
 
     @app.get("/capabilities")
     def tools() -> dict[str, Tool]:
-        return {name: probe(name) for name in ("Blender", "Godot")}
+        from packages.providers.style import enabled,reason
+        return dict(Blender=probe("Blender"),Godot=probe("Godot"),Style=Tool(available=enabled(),path=None,version=None,reason=reason()))
 
     @app.get("/projects")
     def projects(

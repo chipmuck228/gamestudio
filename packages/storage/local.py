@@ -41,6 +41,10 @@ class Store:
                 if not db.execute("SELECT 1 FROM modules WHERE name='style'").fetchone():
                     db.execute("CREATE TABLE style_events(pid TEXT REFERENCES projects, seq INTEGER, digest TEXT, data BLOB, PRIMARY KEY(pid,seq))")
                     db.execute("INSERT INTO modules VALUES('style',1)")
+                if db.execute("SELECT version FROM modules WHERE name='style'").fetchone()[0]==1:
+                    db.execute("CREATE TABLE style_jobs(id TEXT PRIMARY KEY,pid TEXT REFERENCES projects,body BLOB)")
+                    db.execute("CREATE INDEX style_owner ON style_jobs(pid)")
+                    db.execute("UPDATE modules SET version=2 WHERE name='style'")
                 db.commit()
         if self.ready():
             raise RuntimeError("Storage or database migration check failed")
@@ -65,9 +69,10 @@ class Store:
                 db.execute(
                     "select project_id,name,created_at,row_version,archived from projects limit 0"
                 )
-                if db.execute("SELECT version FROM modules WHERE name='style'").fetchone()[0] != 1:
+                if db.execute("SELECT version FROM modules WHERE name='style'").fetchone()[0] != 2:
                     blockers.append("style")
                 db.execute("SELECT pid,seq,digest,data FROM style_events LIMIT 0")
+                db.execute("SELECT id,pid,body FROM style_jobs LIMIT 0")
                 if not blockers:
                     # Exercise a real main-file write. Never commit a probe.
                     db.execute(

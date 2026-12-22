@@ -16,7 +16,7 @@ class Project:
     row_version: int = 0
     target: str = "godot4"
     schema_version: str = "0.1"
-    style_head: None = None
+    style_head: dict[str,str] | None = None
 
     @classmethod
     def create(cls, name):

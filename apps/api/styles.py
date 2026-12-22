@@ -1,3 +1,5 @@
+from packages.pipeline import style_jobs
+from packages.providers.style import enabled,reason
 import json
 from fastapi import Request, Header
 from packages.domain.styles import snapshot, mutate
@@ -12,7 +14,9 @@ def attach(app,store):
     def styles(pid:str,request:Request):
         with store.transaction() as db:
             get(db,request.state.actor,pid)
-            return snapshot(db,pid)
+            items=style_jobs.jobs(db,pid)
+            return dict(snapshot(db,pid),jobs=[{k:v for k,v in j.items() if k not in ("receipt","prompt")} for j in items],
+                        enabled=enabled(),provider=reason())
 
     @app.post(base+"/{path}")
     def write(pid:str,path:str,body:dict,request:Request,
@@ -30,7 +34,11 @@ def attach(app,store):
             if hit:
                 require(hit[0]==digest,"key_conflict",409)
                 return json.loads(hit[1])
-            mutate(db,pid,actor,path,body,confirmation)
-            result=dict(row_version=snapshot(db,pid)["version"])
+            if path in ("suggest","action"):
+                result=style_jobs.command(db,pid,path,body,token)
+            else:
+                mutate(db,pid,actor,path,body,confirmation)
+                style_jobs.invalidate(db,pid)
+                result=dict(row_version=snapshot(db,pid)["version"])
             db.execute("INSERT INTO receipts VALUES(?,?,?,?,?)",(*key,digest,encode(result)))
             return result

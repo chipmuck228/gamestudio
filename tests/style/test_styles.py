@@ -67,3 +67,61 @@ class Styles(test_api.unittest.TestCase):
         t=self.read()["history"][0]["ref"]
         self.url=self.url.replace(self.pid,self.create(key="other").json()["project_id"])
         self.review(t,0,status=409)
+
+    def test_gateway(self):
+        from packages.pipeline import style_jobs as jobs
+        from unittest.mock import patch
+        p=dict(brief="春天",source_artifacts=[])
+        self.post("suggest","suggest_style",p,409)
+        with patch.dict("os.environ",STYLE_PROVIDER="synthetic",STYLE_TEST="1"):
+            first=self.post("suggest","suggest_style",p,key="stable")
+            self.assertEqual(first,self.post("suggest","suggest_style",p,key="stable"))
+            self.post("suggest","suggest_style",dict(p,brief="other"),409,key="stable")
+            jobs.tick(self.store,jobs.Synthetic())
+            self.assertEqual(self.read()["jobs"][0]["record"]["status"],"succeeded")
+            self.assertIsNone(self.read()["current"])
+            self.post("suggest","suggest_style",p)
+            with patch.object(jobs.Synthetic,"generate",side_effect=TimeoutError("secret")):
+                jobs.tick(self.store,jobs.Synthetic())
+            jobs.tick(self.store,jobs.Synthetic())
+            last=self.read()["jobs"][-1]
+            self.assertEqual(last["record"]["status"],jobs.UNKNOWN)
+            self.assertIsNone(last["actual"])
+            self.assertNotIn("secret",str(last))
+            self.post("suggest","suggest_style",p)
+            self.post("suggest","suggest_style",p,409)
+
+    def test_crash_and_reconcile(self):
+        from packages.pipeline import style_jobs as jobs
+        from unittest.mock import patch
+        with patch.dict("os.environ",STYLE_PROVIDER="synthetic",STYLE_TEST="1"):
+            self.post("suggest","suggest_style",dict(brief="sun",source_artifacts=[]))
+            with patch.object(jobs,"settle",side_effect=RuntimeError):
+                with self.assertRaises(RuntimeError):
+                    jobs.tick(self.store,jobs.Synthetic())
+            self.connect()
+            with self.store.transaction(True) as db:
+                j=jobs.jobs(db)[0]
+                j["record"]["attempts"][0]["lease_expires_at"]=jobs.now(-10)
+                db.execute("UPDATE style_jobs SET body=?",(jobs.encode(j),))
+                jobs.claim(db)
+                with self.assertRaises(jobs.Fault):
+                    jobs.guarded(db,j)
+            r=self.read()["jobs"][0]["record"]
+            self.assertEqual(r["status"],jobs.UNKNOWN)
+            p=dict(job_id=r["job_id"],action="reconcile",expected_row_version=r["row_version"],
+                   reason="receipt",evidence_refs=[],rerun_nonce=None)
+            self.post("action","job_action",p)
+            self.post("action","job_action",p,409)
+            self.assertEqual(len(self.read()["heads"]),1)
+
+    def test_invalid_output(self):
+        from packages.providers.style import parse,OpenAI
+        from packages.pipeline.core import Fault,encode
+        for content in ["{",encode(dict(sample(),approve=True)).decode(),encode(dict(sample(),budgets=[])).decode()]:
+            with self.assertRaises((Fault,ValueError)):
+                parse(content)
+        for reason in ("length","stop"):
+            provider=OpenAI("offline",lambda *a,**kw:dict(choices=[dict(finish_reason=reason,message=dict(refusal="no"))]))
+            with self.assertRaises(Fault):
+                provider.generate("test","id")
