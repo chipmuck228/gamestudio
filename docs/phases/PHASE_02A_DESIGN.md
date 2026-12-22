@@ -2,3 +2,5 @@
 核心 user_version=2 是 Pilot v1 迁移测试的明确后置条件。S1 采用独立事务迁移表，版本 1，保留核心版本与所有现有表。降级前停服，备份整个 DATA_ROOT，恢复时使用匹配代码及完整备份，禁止跨版本并行写。
 项目 styles 命名空间隔离 P05。new_revision 和 submit_review 使用 0.1 原始命令。审批需额外 HTTP 确认头，绑定目标摘要。select_style 候选命令只接受 target_ref 和 expected_row_version。批准不自动选择，编辑或撤销清空受影响指针，后续依赖必须验证完整 Ref。不可变记录按实际 SQLite BLOB 摘要验证，指针由顺序事件重建。无通用授权素材目录时仅允许空引用。
 AI 独立请求账本，外部发送前先持久化预算和发送状态。任何无法证实的结算均保留占用，拒绝自动重发。P05 保留独立路由与审批。
+
+02A.1 隔离验证：unittest discover -s tests/style 3/3，npm --prefix apps/web run build 通过，Chromium style-smoke.mjs 在 19881 完成创建、改色与预算、审核、选定、重启和复查。初次运行发现 React 未导入，修复后重测通过。

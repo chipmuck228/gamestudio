@@ -1,3 +1,4 @@
+import {Style} from "./Style";
 import { Pilot } from "./Pilot";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -467,6 +468,7 @@ function App() {
                     current?.row_version
                   : "生产流程   /   0" + view + "  ·  07"}
               </p>
+              {view === 1 && current && <Style key={"style"+current.project_id} pid={current.project_id} csrf={csrf}/>}
               {view > 0 && current ? (
                 <Pilot
                   key={current.project_id}
