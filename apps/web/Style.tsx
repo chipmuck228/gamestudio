@@ -329,12 +329,17 @@ export function Style({ pid, csrf }: { pid: string; csrf: string }) {
                   · {r.created_at}
                 </summary>
                 <p>
-                  {j.model} · {r.job_id} · {a?.provider_request_id} · 预留{" "}
+                  {j.model} · {r.job_id} · {a?.provider_request_id} ·{" "}
                   {j.rates
-                    ? "USD " +
-                      j.reserved / 1e9 +
-                      " · 账单未核对 · " +
-                      j.client_id
+                    ? j.hold
+                      ? "未知占用 USD " +
+                        j.hold / 1e9 +
+                        " · 账单未核对 · " +
+                        j.client_id
+                      : "预留 USD " +
+                        j.reserved / 1e9 +
+                        " · 账单未核对 · " +
+                        j.client_id
                     : j.reserved + " 测试额度"}
                 </p>
                 <p>提示词 SHA-256 · {j.digest}</p>
