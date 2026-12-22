@@ -127,6 +127,10 @@ if not info and cmd == "start":
         sys.exit(f"Startup failed. Check port and migration log {root}/studio.log")
 if not info:
     sys.exit("Stopped")
+if cmd == "pair":
+    from apps.api.pairing import issue
+
+    issue(root)
 print(f"Running PID {info['pid']} http://127.0.0.1:{port}")
 if (root / "pair.key").exists():
     print("One-time pairing file:", root / "pair.key")

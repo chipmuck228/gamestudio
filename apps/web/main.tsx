@@ -19,6 +19,7 @@ import {
   LayoutGrid,
 } from "lucide-react";
 import "./style.css";
+import { useRequests, prepare, pending, forget, Mutation } from "./requests";
 
 type Project = {
   project_id: string;
@@ -47,8 +48,7 @@ let csrf = "";
 function App() {
   const [blockers, setBlockers] = useState<string[] | null>(null);
   const [auth, setAuth] = useState<boolean | null>(null),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    { generation, run, invalidate, error, setError, busy } = useRequests();
   const [projects, setProjects] = useState<Project[]>([]),
     [current, setCurrent] = useState<Project>(),
     [view, setView] = useState(-1);
@@ -56,53 +56,62 @@ function App() {
     [name, setName] = useState(""),
     [tools, setTools] = useState<Record<string, Tool>>(),
     [status, setStatus] = useState("");
-  async function api(
-    path: string,
-    method = "GET",
-    data?: unknown,
-    etag?: number,
-  ) {
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-      "X-CSRF-Token": csrf,
-      "Idempotency-Key": crypto.randomUUID(),
-    };
+  async function api(path: string, op?: Mutation) {
+    const ticket = generation.current;
+    const headers: Record<string, string> = { "X-CSRF-Token": csrf };
     if (path === "/pair") headers["X-Pair"] = name.trim();
-    if (etag !== undefined) headers["If-Match"] = '"' + etag + '"';
+    if (op) {
+      if (!/^\/projects(?:\/[A-Za-z][A-Za-z0-9_-]{1,79})?$/.test(path))
+        throw Error("未决项目路径无效，请取消此操作");
+      headers["Idempotency-Key"] = op.key;
+      if (op.body) headers["Content-Type"] = "application/json";
+      if (op.etag !== undefined) headers["If-Match"] = '"' + op.etag + '"';
+    }
     const res = await fetch(path, {
-      method,
+      method: op?.method ?? (path === "/pair" ? "POST" : "GET"),
+      body: op?.body,
       headers,
-      body: JSON.stringify(data),
+      signal: AbortSignal.timeout(15000),
     });
+    const data =
+      res.status === 204
+        ? null
+        : await res.json().catch(() => {
+            throw new TypeError("Incomplete response");
+          });
+    if (!op && ticket !== generation.current)
+      throw new DOMException("stale", "AbortError");
     if (res.status === 401) {
       setAuth(false);
       setModal("");
       setName("");
       throw Error("请使用有效的一次性配对码");
     }
-    if (!res.ok && path != "/ready")
+    if (!res.ok && path !== "/ready") {
+      if (op && (res.status >= 500 || res.status === 408))
+        throw Error("服务暂时异常，结果未知。请用原请求重试。");
+
       throw Error(
-        res.status === 409
-          ? "项目已更新，请刷新后重试"
-          : res.status === 422
-            ? "请检查输入格式"
-            : "请求失败 · " + res.status,
+        data?.error?.code === "key_conflict"
+          ? "幂等键冲突，请核对项目后开始新操作"
+          : res.status === 409
+            ? "版本冲突，请刷新后重试"
+            : res.status === 422
+              ? "请检查输入格式"
+              : "请求失败 · " + res.status,
       );
-    return res.status === 204 ? null : res.json();
+    }
+    if (op) forget();
+    return data;
   }
-  async function run(fn: () => Promise<void>) {
-    setError("");
-    setBusy(true);
-    try {
-      await fn();
-    } catch (e) {
+  function restore() {
+    const op = pending();
+    if (op) {
+      setName(op.name);
+      setModal(op.label);
       setError(
-        e instanceof TypeError
-          ? "连接失败，请检查本地服务"
-          : (e as Error).message,
+        "上次写入结果未知，请核对后重试。取消将放弃本地重试记录，不撤销服务端操作。",
       );
-    } finally {
-      setBusy(false);
     }
   }
   async function load(id = localStorage.getItem("project")) {
@@ -124,7 +133,6 @@ function App() {
     await check();
   }
   async function check() {
-    setStatus("检测中");
     setBlockers(null);
     const health = await api("/health"),
       ready = await api("/ready");
@@ -139,10 +147,12 @@ function App() {
     run(async () => {
       csrf = (await api("/session")).csrf;
       setAuth(true);
+      restore();
       await load();
     });
   }, []);
   function navigate(i: number) {
+    invalidate();
     setView(i);
     setError("");
     if (i === 8)
@@ -153,32 +163,38 @@ function App() {
       });
   }
   function edit(action: string) {
-    setName(action === "重命名" ? current!.name : "");
+    invalidate();
+    setName(action === "新建项目" ? "" : current!.name);
     setModal(action);
     setError("");
   }
   function save() {
     run(async () => {
       if (!auth) {
-        csrf = (await api("/pair", "POST")).csrf;
+        csrf = (await api("/pair")).csrf;
         setName("");
         setAuth(true);
+        restore();
         await load();
         return;
       }
-      const path = "/projects/" + current?.project_id;
-      const result =
-        modal === "新建项目"
-          ? await api("/projects", "POST", { name, target: "godot4" })
-          : modal === "重命名"
-            ? await api(path, "PATCH", {
-                name,
-                expected_row_version: current!.row_version,
-              })
-            : await api(path, "DELETE", undefined, current!.row_version);
-      setModal("");
-      await load(result?.project_id ?? null);
-    });
+      const op = prepare(
+        modal,
+        name,
+        current?.project_id,
+        current?.row_version,
+      );
+      const result = await api(op.path, op);
+      try {
+        await load(result?.project_id ?? null);
+      } catch (e) {
+        if (e instanceof TypeError || e instanceof DOMException)
+          throw Error("写入已成功，重新读取失败。请刷新页面。");
+        throw e;
+      } finally {
+        setModal("");
+      }
+    }, true);
   }
   const form = (
     <form
@@ -190,14 +206,15 @@ function App() {
       <h2>{modal || "连接本地工作台"}</h2>
       {!auth && (
         <p>
-          打开启动脚本提示的 pair.key
-          文件，粘贴一次性配对码。已使用时请重启服务。
+          打开启动脚本提示的 pair.key 文件，粘贴一次性配对码。有效期 5
+          分钟，失效后运行 scripts/pair.sh 重新配对。
         </p>
       )}
       {modal === "归档项目" ? (
-        <p>将「{current?.name}」移出项目列表。历史记录和文件将保留。</p>
+        <p>将「{name}」移出项目列表。历史记录和文件将保留。</p>
       ) : (
         <input
+          disabled={busy}
           autoFocus
           type={auth ? "text" : "password"}
           autoComplete="off"
@@ -219,6 +236,7 @@ function App() {
           type="button"
           disabled={busy}
           onClick={() => {
+            forget();
             setModal("");
             setError("");
           }}
@@ -250,7 +268,7 @@ function App() {
           : stages[view - 1];
   return (
     <>
-      <aside>
+      <aside inert={!!modal}>
         {logo}
         <button
           className={view === -1 ? "on" : ""}
@@ -292,7 +310,7 @@ function App() {
           </button>
         </footer>
       </aside>
-      <main>
+      <main inert={!!modal}>
         <header>
           本地工作区 <ChevronRight />
           {view === 8 ? "系统" : view === -1 ? "项目" : current?.name}

@@ -143,3 +143,42 @@ class Local(unittest.TestCase):
         self.assertEqual(
             self.c.delete(path, headers={"If-Match": '"0"'}).status_code, 403
         )
+
+    def test_repair(self):
+        import time
+        from apps.api.pairing import issue, TTL
+
+        path = self.root / "pair.key"
+
+        def redeem(value):
+            return self.c.post("/pair", headers={"X-Pair": value}).status_code
+
+        issue(self.root)
+        old = path.read_text()
+        issue(self.root)
+        self.assertEqual(redeem(old), 401)
+        expired = path.read_text()
+        os.utime(path, (time.time() - TTL - 1,) * 2)
+        self.assertEqual(redeem(expired), 401)
+        self.assertEqual(self.c.get("/session").status_code, 200)
+        with patch("apps.api.main.time.time", return_value=time.time() + 43201):
+            self.assertEqual(self.c.get("/session").status_code, 401)
+        self.assertEqual(self.c.get("/session").status_code, 401)
+        issue(self.root)
+        fresh = path.read_text()
+        self.assertEqual(redeem(fresh), 200)
+        self.assertEqual(redeem(fresh), 401)
+        self.assertEqual(self.c.get("/projects").status_code, 200)
+
+    def test_probe_rollback_and_failure(self):
+        self.create()
+        self.assertEqual(self.c.get("/ready").status_code, 200)
+        with self.store.transaction(True) as db:
+            self.assertEqual(
+                db.execute("select count(*) from receipts").fetchone()[0], 1
+            )
+            db.execute("""CREATE TRIGGER deny_write BEFORE INSERT ON receipts
+                          BEGIN SELECT RAISE(ABORT,'write denied'); END""")
+        self.assertEqual(self.c.get("/ready").status_code, 503)
+        self.assertEqual(self.c.get("/health").status_code, 200)
+        self.assertEqual(len(self.c.get("/projects").json()["items"]), 1)

@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 from packages.contracts.web import Create, Rename, Record, Page, Tool
 from packages.domain.project import Fault
-from . import service
+from . import service, pairing
 
 
 def probe(name):
@@ -62,9 +62,7 @@ def build(store, port, coordinator=None):
     host = f"127.0.0.1:{port}"
     sessions = {}
     cookie = f"studio_{port}"
-    pairing = store.root / "pair.key"
-    pairing.write_text(secrets.token_urlsafe(24))
-    pairing.chmod(0o600)
+    pairing.issue(store.root)
 
     @app.exception_handler(Fault)
     async def fault(_, e):
@@ -80,6 +78,9 @@ def build(store, port, coordinator=None):
 
     @app.middleware("http")
     async def secure(req: Request, call_next):
+        now = time.time()
+        for sid in [key for key, session in sessions.items() if session[1] <= now]:
+            del sessions[sid]
         h = req.headers
         path = req.url.path
         write = req.method not in ("GET", "HEAD")
@@ -128,11 +129,8 @@ def build(store, port, coordinator=None):
 
     @app.post("/pair")
     async def pair(response: Response, x_pair: str = Header()):
-        if not pairing.exists() or not secrets.compare_digest(
-            pairing.read_bytes(), x_pair.encode()
-        ):
+        if not pairing.consume(store.root, x_pair):
             raise Fault(401, "pair")
-        pairing.unlink()
         sid, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(24)
         sessions[sid] = ("local", time.time() + 43200, csrf)
         response.set_cookie(

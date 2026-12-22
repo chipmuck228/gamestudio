@@ -50,7 +50,11 @@ class Store:
                     "select project_id,name,created_at,row_version,archived from projects limit 0"
                 )
                 if not blockers:
-                    db.execute("pragma user_version=1")
+                    # Exercise a real main-file write. Never commit a probe.
+                    db.execute(
+                        "insert into receipts values (?,?,?,?,?)",
+                        ("__probe__", "ready", "rollback", "{}", "null"),
+                    )
                 db.rollback()
                 db.execute("select actor,role from members limit 0")
                 db.execute("select token from receipts limit 0")
