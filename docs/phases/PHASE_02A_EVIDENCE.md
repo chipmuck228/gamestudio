@@ -74,6 +74,44 @@ for t in recovery intent_faults; do PYTHONPATH=. .venv/bin/python tests/pilot/$t
 
 真实 Transport 已实现并通过离线测试，线上调用未验收。
 
+## 02A.UX 创作者工作台改版
+
+### Synthetic 入口问题实际根因
+
+- `packages/providers/style.py` 的 `enabled()` 要求同时满足 `STYLE_PROVIDER=synthetic` 与 `STYLE_TEST=1`；默认 `STYLE_PROVIDER=manual` 时 Style 页把“创意简报”整块折叠，且界面未显示当前运行模式、未给出切换说明，用户无从发现 Synthetic。
+- `scripts/start.sh` 通过 `deploy.local.control` 继承环境变量，但无 UI 反馈；`/capabilities` 仅返回可用布尔与原因文本。
+
+### 修正文件
+
+- `apps/web/main.tsx`：项目总览、七阶段独立路由、P05 迁入“环境与设置 → 开发验证 → P05 Pilot”、AI 运行模式卡。
+- `apps/web/Overview.tsx`（新增）：创作总览、当前风格、真实数量与七阶段进度，不含 P05 测试资产统计。
+- `apps/web/Stages.tsx`（新增）：未实施阶段的真实空态（目的/输入/产出/前置/开发状态）。
+- `apps/web/Style.tsx`：创作意图优先的空态、Synthetic 直接可见的生成入口、可读可编辑美术方案、高级设置折叠、多风格/版本/审批/选用、下一阶段引导。
+- `apps/api/main.py`、`apps/api/styles.py`、`packages/providers/style.py`：新增 `/style/mode` 与 styles GET 的 `mode`/`hint`，明确 Manual / Synthetic / OpenAI Disabled / OpenAI Enabled。
+- `apps/web/smoke.mjs`、`apps/web/style-smoke.mjs`、`apps/web/pilot-smoke.mjs`：更新入口定位与断言，不降低原有覆盖。
+
+### 修复后回归
+
+- contract 8 OK、local 8 OK、pilot 20 OK、style 29 OK；TypeScript/Vite 通过。
+- Chromium 01A 通过（新建项目引导进入风格、七阶段独立内容、通用页无 P05 调试界面、环境页模式卡）。
+- 02A 手工通过：手工创建、编辑、保存、审批、选用、重启保留；02A synthetic 通过：默认界面直接生成、编辑、审批、选用、第二份草稿不影响旧批准。
+- 01B Pilot 通过：独立开发验证入口完整生产、审核、修改、发布与恢复闭环；audit、gates、recovery、intent_faults 退出 0。
+
+### 真实截图
+
+`docs/phases/screens/`：`overview.png`（新建项目总览）、`style-empty.png`（美术风格初始空态）、`style-synthetic-proposal.png`（Synthetic 生成后的美术方案）、`style-manual.png`（已批准并选定的风格）、`stage-scene.png`（场景参考图独立空态）、`pilot.png`（独立 P05 Pilot）、`environment.png`（AI 运行模式）。
+
+- 实际受测代码 SHA：`379b720d3dd19ce505d33355119437b6a5f3e75f`
+- 最终提交 SHA：本证据提交（仅更新本文件）
+
+### Mac 人工验收
+
+1. `export DATA_ROOT="$(mktemp -d)" PORT=19881 STYLE_PROVIDER=manual STYLE_TEST=0`，`scripts/start.sh && scripts/pair.sh`。
+2. 新建项目后应直接进入“你的游戏是什么样的？”；手工创建、保存、批准并选用，重启后核对保留。
+3. `scripts/stop.sh` 后改 `STYLE_PROVIDER=synthetic STYLE_TEST=1` 再启动；从默认风格页直接“生成建议”，确认无付费提示、结果可编辑、仍需人工审批。
+4. 左侧浏览七个阶段，确认各阶段显示独立空态、无 P05 调试界面。
+5. 环境与设置 → 开发验证 → P05 Pilot，完整跑通生产、审核、修改、发布与恢复。
+
 ## 02A.5.1 状态机加固（最小补丁）
 
 本轮只做最小可靠性补丁，保留 record_receipt / settle_receipt / commit_output 三阶段架构。
