@@ -1,5 +1,8 @@
 # Phase 00 — Codex Startup Brief
 
+> **V0.2 更新 / Web-first:** 必须同时阅读 `docs/architecture/WEB_DEPLOYMENT_ADDENDUM_V0_2.md`。该补充规范优先于 V0.1 中冲突的部署、UI 交付和阶段编号。Phase 00 仍仅设计；Phase 01A 交付真实本地 Web UI/API，Phase 01B 交付真实 Blender/GLB 审核闭环，Phase 07 云端部署，Phase 08 可选 Godot 场景组装。保留七阶段生产流程、人工审核、DSL Candidate 和不可变发布契约。
+
+
 > Status: **design baseline preparation only**. This document is a concise kickoff, **not a replacement** for the original full specifications.
 
 ## Objective
@@ -47,4 +50,4 @@ React + TypeScript/Three.js (future UI), FastAPI/Pydantic (future application), 
 Read the full documents provided by the owner, inventory the target repository, produce a gap analysis and contract plan, and deliver a documentation/schema/tests-only draft PR. Do not proceed to Phase 01 without explicit approval.
 
 ## Important
-The repository's design-source transfer bundle must be extracted into `docs/architecture/GAME_ASSET_STUDIO_ARCHITECTURE_V0.md`, `docs/phase-00/GAME_ASSET_STUDIO_PHASE_00_CODEX_SPEC.md`, and `examples/sakura-town/Sakura_Town_Asset_Extraction_Prompts.md`. Do not treat this short brief as the complete specification.
+The full original documents are present at `docs/architecture/GAME_ASSET_STUDIO_ARCHITECTURE_V0.md`, `docs/phase-00/GAME_ASSET_STUDIO_PHASE_00_CODEX_SPEC.md`, and `examples/sakura-town/Sakura_Town_Asset_Extraction_Prompts.md`. Do not treat this short brief as the complete specification.
