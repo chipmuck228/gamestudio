@@ -1,0 +1,166 @@
+import sys
+import uuid
+import hashlib
+
+sys.path.insert(0, "tests/local")
+import test_api
+from packages.domain import scenes
+from packages.domain.project import Fault
+from packages.pipeline.core import encode
+from packages.providers import scene as provider
+
+
+def style_payload():
+    return dict(
+        name="Spring",
+        art_direction="Dawn",
+        negative_constraints=["No logos"],
+        palette=["#eebbaa", "#223344"],
+        geometry_style="soft",
+        material_style="flat",
+        character_heads=None,
+        camera=dict(pitch_degrees=45, yaw_degrees=0, projection="orthographic"),
+        unit="m",
+        target="godot4",
+        reference_images=[],
+        budgets=[dict(category="prop", max_triangles=1200, max_texture_edge=512, lod_required=False)],
+    )
+
+
+class Scenes(test_api.unittest.TestCase):
+    connect = test_api.Local.connect
+    create = test_api.Local.create
+
+    def setUp(self):
+        test_api.Local.setUp(self)
+        self.pid = self.create().json()["project_id"]
+        self.surl = f"/api/v1/projects/{self.pid}/styles"
+        self.url = f"/api/v1/projects/{self.pid}/scenes"
+
+    def post(self, path, cmd, p, status=200, confirm="", key=None, url=None):
+        r = self.c.post(
+            (url or self.url) + "/" + path,
+            json=dict(command=cmd, payload=p),
+            headers={"Idempotency-Key": key or uuid.uuid4().hex, "X-Confirm": confirm},
+        )
+        self.assertEqual(r.status_code, status, r.text)
+        return r.json()
+
+    def approve_style(self):
+        self.post(
+            "records",
+            "new_revision",
+            dict(
+                kind="style_profile",
+                entity_id=None,
+                base_ref=None,
+                input_refs=[],
+                expected_row_version=0,
+                payload=style_payload(),
+            ),
+            url=self.surl,
+        )
+        t = self.c.get(self.surl).json()["history"][0]["ref"]
+        self.post(
+            "reviews",
+            "submit_review",
+            dict(
+                target_ref=t,
+                decision="approve",
+                gate="style",
+                reason="checked",
+                evidence_refs=[],
+                waived_advisory_codes=[],
+                expected_row_version=1,
+            ),
+            confirm="budget-production-" + t["content_sha256"],
+            url=self.surl,
+        )
+        self.post(
+            "select",
+            "select_style",
+            dict(target_ref=t, expected_row_version=2),
+            url=self.surl,
+        )
+        return t
+
+    def upload(self, data=b"", mime="image/png", key=None):
+        return self.c.post(
+            self.url + "/upload",
+            content=data,
+            headers={
+                "Idempotency-Key": key or uuid.uuid4().hex,
+                "X-Artifact-Mime": mime,
+                "Content-Type": "application/octet-stream",
+            },
+        )
+
+    def scene(self, art, style=None):
+        return dict(
+            style=style,
+            title="Street",
+            prompt="warm street",
+            negative_prompt="",
+            image=art,
+            width_px=320,
+            height_px=180,
+            provenance=dict(
+                source_type="user",
+                source_label="test upload",
+                rights="owned",
+                evidence=[],
+                provider=None,
+                model=None,
+                prompt_sha256=None,
+            ),
+        )
+
+    def test_gates(self):
+        self.assertEqual(self.c.get(self.url).json()["history"], [])
+        fake = dict(kind="style_profile", entity_id="fake", revision_id="r_fake", content_sha256="a"*64)
+        art = dict(role="scene_image", relative_path="x.png", sha256="b"*64, bytes=1, mime="image/png")
+        self.post("records", "new_revision", dict(kind="scene_reference", entity_id=None, base_ref=None, input_refs=[], expected_row_version=0, payload=self.scene(art, style=fake)), status=409)
+        self.approve_style()
+        # still blocked without a real artifact
+        self.post("records", "new_revision", dict(kind="scene_reference", entity_id=None, base_ref=None, input_refs=[], expected_row_version=0, payload=self.scene(None)), status=422)
+
+    def test_upload_and_lifecycle(self):
+        t = self.approve_style()
+        data = provider.png(320, 180)
+        art_full = self.upload(data).json()
+        art = {k: art_full[k] for k in ("role", "relative_path", "sha256", "bytes", "mime")}
+        self.assertEqual(art["sha256"], hashlib.sha256(data).hexdigest())
+        self.assertEqual(self.upload(data, key="dup").json(), art_full)
+        self.assertEqual(self.upload(b"notpng", key="dup").status_code, 409)
+        payload = self.scene(art)
+        payload["style"] = t
+        rec = self.post(
+            "records",
+            "new_revision",
+            dict(kind="scene_reference", entity_id=None, base_ref=None, input_refs=[], expected_row_version=0, payload=payload),
+        )
+        ref = self.c.get(self.url).json()["history"][0]["ref"]
+        self.post(
+            "reviews",
+            "submit_review",
+            dict(target_ref=ref, decision="approve", gate="scene", reason="ok", evidence_refs=[], waived_advisory_codes=[], expected_row_version=1),
+            confirm="scene-production-" + ref["content_sha256"],
+        )
+        self.post("select", "select_scene", dict(target_ref=ref, expected_row_version=2))
+        self.assertEqual(self.c.get(self.url + "/current").json(), ref)
+        self.post(
+            "reviews",
+            "submit_review",
+            dict(target_ref=ref, decision="revoke", gate="scene", reason="undo", evidence_refs=[], waived_advisory_codes=[], expected_row_version=3),
+        )
+        self.assertIsNone(self.c.get(self.url + "/current").json())
+
+    def test_artifact_access(self):
+        self.approve_style()
+        data = provider.png(320, 180)
+        art = self.upload(data).json()
+        other = self.create(key="other").json()["project_id"]
+        self.assertEqual(
+            self.c.get(f"/api/v1/projects/{other}/scenes/artifacts/{art['sha256']}/content").status_code,
+            404,
+        )

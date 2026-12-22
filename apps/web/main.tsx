@@ -1,4 +1,5 @@
 import { Style } from "./Style";
+import { Scene } from "./Scene";
 import { Pilot } from "./Pilot";
 import { Overview } from "./Overview";
 import { StageEmpty } from "./Stages";
@@ -68,6 +69,7 @@ function App() {
     [tools, setTools] = useState<Record<string, any>>(),
     [styleMode, setStyleMode] = useState<{ mode: string; hint: string }>(),
     [styleDirty, setStyleDirty] = useState(false),
+    [sceneDirty, setSceneDirty] = useState(false),
     [status, setStatus] = useState("");
   async function api(path: string, op?: Mutation, retry = false) {
     const ticket = generation.current;
@@ -191,7 +193,7 @@ function App() {
   }, []);
   function navigate(i: number) {
     if (
-      styleDirty &&
+      (styleDirty || sceneDirty) &&
       i !== view &&
       !confirm("当前风格有未保存修改，离开将丢弃这些修改。继续？")
     )
@@ -516,6 +518,13 @@ function App() {
                   pid={current.project_id}
                   csrf={csrf}
                   onDirty={setStyleDirty}
+                />
+              ) : view === 2 && current ? (
+                <Scene
+                  key={"scene" + current.project_id}
+                  pid={current.project_id}
+                  csrf={csrf}
+                  onDirty={setSceneDirty}
                 />
               ) : view === 9 && current ? (
                 <>

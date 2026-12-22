@@ -107,10 +107,14 @@ try {
     if (name === "风格建议") {
       await title("你的游戏是什么样的？");
       assert.equal(await p.locator(".pilot").count(), 0);
+    } else if (name === "场景参考图") {
+      await p.locator(".scene").waitFor();
+      assert.equal(await p.locator(".scene").count(), 1);
+      assert.equal(await p.locator(".pilot").count(), 0);
+      await shot("stage-scene");
     } else {
       assert.equal(await p.locator(".stage-empty").count(), 1);
       assert.equal(await p.locator(".pilot").count(), 0);
-      if (name === "场景参考图") await shot("stage-scene");
     }
   }
   await click("环境与设置");

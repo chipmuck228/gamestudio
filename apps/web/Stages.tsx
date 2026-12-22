@@ -25,7 +25,7 @@ export const stageMeta: StageMeta[] = [
     inputs: ["已选定的美术风格", "场景创作意图"],
     outputs: ["已批准的参考图与镜头说明"],
     prerequisite: "选定美术风格",
-    status: "尚未实现",
+    status: "已实现",
   },
   {
     title: "资产提取",
