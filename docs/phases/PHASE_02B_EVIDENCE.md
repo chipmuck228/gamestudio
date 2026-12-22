@@ -38,3 +38,18 @@
 
 - contract 8 OK、local 8 OK、style 30 OK、scene 6 OK、pilot 20 OK；TypeScript/Vite 通过。
 - Chromium 01A、02A 手工、01B Pilot、02B 手工场景闭环全通过；audit、gates、recovery、intent_faults 退出 0。
+
+## 02B.4 收尾（图片解码与可信资产门禁）
+
+- `packages/domain/images.py` 改用版本受控 Pillow 11.3.0 做真实完整解码；解码前检查 12 MiB 与 40M 像素上限；解码器取得真实 MIME 与宽高；非法/截断/伪造返回 4xx。
+- `apps/api/scenes.py`：有界流式读取请求体；幂等键覆盖 MIME；`registered_artifact` 按上传回执登记校验；保存/批准/选定依据服务端登记资产，拒绝伪造/未登记/跨项目；`/scenes/current` 与页面历史验证图片存在与完整；图片缺失/损坏不阻止撤销批准。
+- `packages/pipeline/scene_jobs.py`：Synthetic 产物写入统一登记回执；Pause/Resume/取消与 unknown_outcome 终结转移补齐。
+- `apps/web/Scene.tsx`：上传后未保存即可预览真实图片；编辑区与列表状态一致；使用 `current_valid`/`valid` 显示失效原因；Synthetic 完成后自动刷新；刷新不覆盖编辑中内容（未保存保护保留）。
+
+### 本轮回归
+
+- contract 8、local 8、style 30、scene 7、pilot 20 全通过；TypeScript/Vite 通过。
+- Chromium：01A、02A 手工、01B Pilot 通过；02B 手工场景（含 naturalWidth>0）与 Synthetic 场景（生成→自动刷新→候选图→批准→选定→重启恢复）通过。
+
+- 受测代码 SHA：`e379ff1d7c3017bd8b14aa4e85faa51f43a214a6`
+- 最终 SHA：本证据提交（仅更新本文件）
