@@ -71,6 +71,9 @@ def record(db, pid, s, kind, key, parent, payload, inputs):
     )
     validate(obj)
     append(db, pid, s, obj)
+    ref = {k: obj[k] for k in ("entity_id", "revision_id", "kind")}
+    ref["content_sha256"] = sha(encode(obj))
+    return ref
 
 
 def save(db, pid, s, scene, key=None, base=None, style_ref=None):
@@ -78,7 +81,19 @@ def save(db, pid, s, scene, key=None, base=None, style_ref=None):
     require(style_ref is not None and approved_style(db, pid, style_ref), "style", 409)
     require(scene["style"] == style_ref, "style_ref", 409)
     check(scene)
-    record(db, pid, s, "scene_reference", key or uid(), base, scene, [style_ref])
+    return record(db, pid, s, "scene_reference", key or uid(), base, scene, [style_ref])
+
+
+def valid(db, pid, ref):
+    s = snapshot(db, pid)
+    if not ref or s["heads"].get(ref["entity_id"]) != ref:
+        return False
+    if s["reviews"].get(ref["entity_id"], {}).get("decision") != "approve":
+        return False
+    scene = next((x["record"]["payload"] for x in s["history"] if x["ref"] == ref), None)
+    if scene is None:
+        return False
+    return approved_style(db, pid, scene["style"])
 
 
 def mutate(db, pid, actor, path, body, confirmation):

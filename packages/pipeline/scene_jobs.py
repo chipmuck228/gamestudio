@@ -22,6 +22,7 @@ def jobs(db, pid=None):
 
 def write(db, j, status):
     r = j["record"]
+    old = r["status"]
     require(status in LEGAL.get(r["status"], ()), "transition", 409)
     r.update(status=status, row_version=r["row_version"] + 1, updated_at=now())
     if r["active_attempt_id"] and status != "running":
@@ -30,7 +31,7 @@ def write(db, j, status):
             result="lost" if status == "superseded" else status,
         )
         r["active_attempt_id"] = None
-    j["audit"].append([now(), r["status"], status])
+    j["audit"].append([now(), old, status])
     validate(r)
     db.execute("UPDATE scene_jobs SET body=? WHERE id=?", (encode(j), r["job_id"]))
 
@@ -202,10 +203,13 @@ def tick(store):
                 prompt_sha256=sha(j["positive"].encode()),
             ),
         )
-        s = scenes.snapshot(db, pid)
-        scenes.save(db, pid, s, scene, style_ref=j["style_ref"])
-        j["record"]["output_refs"] = [s["history"][-1]["ref"]]
-        write(db, j, "succeeded")
+        try:
+            s = scenes.snapshot(db, pid)
+            ref = scenes.save(db, pid, s, scene, style_ref=j["style_ref"])
+            j["record"]["output_refs"] = [ref]
+            write(db, j, "succeeded")
+        except Fault as e:
+            write(db, j, "superseded" if e.code in ("style", "stale") else "failed")
 
 
 def launch(store):

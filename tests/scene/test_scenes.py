@@ -118,7 +118,9 @@ class Scenes(test_api.unittest.TestCase):
     def test_gates(self):
         self.assertEqual(self.c.get(self.url).json()["history"], [])
         fake = dict(kind="style_profile", entity_id="fake", revision_id="r_fake", content_sha256="a"*64)
-        art = dict(role="scene_image", relative_path="x.png", sha256="b"*64, bytes=1, mime="image/png")
+        data = provider.png(320, 180)
+        art = self.upload(data).json()
+        art = {k: art[k] for k in ("role", "relative_path", "sha256", "bytes", "mime")}
         self.post("records", "new_revision", dict(kind="scene_reference", entity_id=None, base_ref=None, input_refs=[], expected_row_version=0, payload=self.scene(art, style=fake)), status=409)
         self.approve_style()
         # still blocked without a real artifact
@@ -163,4 +165,45 @@ class Scenes(test_api.unittest.TestCase):
         self.assertEqual(
             self.c.get(f"/api/v1/projects/{other}/scenes/artifacts/{art['sha256']}/content").status_code,
             404,
+        )
+
+    def test_truncated_and_bad_uploads(self):
+        png24 = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
+        self.assertEqual(self.upload(png24, "image/png").status_code, 422)
+        self.assertEqual(self.upload(b"not an image", "image/png").status_code, 422)
+        self.assertEqual(self.upload(b"\xff\xd8\xff\x00", "image/jpeg").status_code, 422)
+        self.assertEqual(self.upload(b"RIFF\x00\x00\x00\x00WEBP", "image/webp").status_code, 422)
+        self.assertEqual(self.upload(provider.png(320, 180), "image/gif").status_code, 422)
+
+    def test_artifact_integrity_and_isolation(self):
+        t = self.approve_style()
+        data = provider.png(320, 180)
+        art = self.upload(data).json()
+        pure = {k: art[k] for k in ("role", "relative_path", "sha256", "bytes", "mime")}
+        # tamper stored bytes -> save must fail integrity gate
+        (self.store.files / art["relative_path"]).write_bytes(data + b"x")
+        payload = self.scene(pure, style=t)
+        self.post(
+            "records",
+            "new_revision",
+            dict(kind="scene_reference", entity_id=None, base_ref=None, input_refs=[], expected_row_version=0, payload=payload),
+            status=409,
+        )
+        # missing file
+        payload = self.scene(dict(pure, relative_path=f"projects/{self.pid}/scenes/missing.png", sha256="c"*64), style=t)
+        self.post(
+            "records",
+            "new_revision",
+            dict(kind="scene_reference", entity_id=None, base_ref=None, input_refs=[], expected_row_version=0, payload=payload),
+            status=404,
+        )
+        # cross-project path
+        other = self.create(key="other").json()["project_id"]
+        cross = dict(pure, relative_path=f"projects/{other}/scenes/{pure['sha256']}.png")
+        payload = self.scene(cross, style=t)
+        self.post(
+            "records",
+            "new_revision",
+            dict(kind="scene_reference", entity_id=None, base_ref=None, input_refs=[], expected_row_version=0, payload=payload),
+            status=422,
         )

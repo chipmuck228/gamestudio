@@ -1,11 +1,13 @@
-"""Minimal image sniffing without a decode dependency.
+"""Bounded image validation and integrity checking.
 
-We validate magic bytes, MIME and header dimensions. Pixel dimensions are a
-conservative upper bound on decoded memory, so enforcing a pixel cap protects
-against decompression bombs without ever decoding the image.
+We validate magic bytes, container structure and header dimensions. Pixel
+dimensions are a conservative upper bound on decoded memory, so enforcing a
+pixel cap protects against decompression bombs. PNG payloads are additionally
+inflated once to prove the compressed image stream is complete and sane.
 """
 
 import struct
+import zlib
 
 MAX_BYTES = 12 * 1024 * 1024
 MAX_PIXELS = 40_000_000
@@ -19,14 +21,23 @@ ALLOWED = {
 def dimensions(data, mime):
     if mime == "image/png":
         require_magic(data, ALLOWED[mime][0])
-        return struct.unpack(">II", data[16:24])
+        if len(data) < 33:
+            raise ValueError("truncated")
+        w, h = struct.unpack(">II", data[16:24])
+        _png_inflate(data, w, h)
+        return w, h
     if mime == "image/jpeg":
         require_magic(data, ALLOWED[mime][0])
-        return _jpeg_dimensions(data)
+        w, h = _jpeg_dimensions(data)
+        if not data.endswith(b"\xff\xd9"):
+            raise ValueError("truncated")
+        return w, h
     if mime == "image/webp":
         require_magic(data, ALLOWED[mime][0])
         if data[8:12] != b"WEBP":
             raise ValueError("bad webp")
+        if struct.unpack("<I", data[4:8])[0] != len(data) - 8:
+            raise ValueError("truncated")
         return _webp_dimensions(data)
     raise ValueError("unsupported mime")
 
@@ -34,6 +45,38 @@ def dimensions(data, mime):
 def require_magic(data, magic):
     if not data.startswith(magic):
         raise ValueError("magic")
+
+
+def _png_inflate(data, w, h):
+    depth, color, compression, interlace = struct.unpack(">BBBB", data[24:28])
+    if compression != 0 or interlace != 0:
+        raise ValueError("unsupported")
+    channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(color)
+    if channels is None or depth != 8:
+        raise ValueError("unsupported")
+    pos = 8
+    idat = b""
+    seen_iend = False
+    while pos + 8 <= len(data):
+        length = struct.unpack(">I", data[pos : pos + 4])[0]
+        tag = data[pos + 4 : pos + 8]
+        if pos + 12 + length > len(data):
+            raise ValueError("truncated")
+        if tag == b"IDAT":
+            idat += data[pos + 8 : pos + 8 + length]
+        elif tag == b"IEND":
+            seen_iend = True
+            if pos + 12 + length != len(data):
+                raise ValueError("trailing")
+        pos += 12 + length
+    if not seen_iend or not idat:
+        raise ValueError("truncated")
+    try:
+        raw = zlib.decompress(idat)
+    except zlib.error:
+        raise ValueError("corrupt")
+    if len(raw) != h * (1 + w * channels):
+        raise ValueError("corrupt")
 
 
 def _jpeg_dimensions(data):
