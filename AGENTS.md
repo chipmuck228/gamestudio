@@ -1,5 +1,8 @@
 # Game Asset Studio — Codex Repository Instructions
 
+> **V0.2 更新 / Web-first:** 必须同时阅读 `docs/architecture/WEB_DEPLOYMENT_ADDENDUM_V0_2.md`。该补充规范优先于 V0.1 中冲突的部署、UI 交付和阶段编号。Phase 00 仍仅设计；Phase 01A 交付真实本地 Web UI/API，Phase 01B 交付真实 Blender/GLB 审核闭环，Phase 07 云端部署，Phase 08 可选 Godot 场景组装。保留七阶段生产流程、人工审核、DSL Candidate 和不可变发布契约。
+
+
 ## Source of truth
 - The architecture is **Proposed V0.1** and has not passed user acceptance.
 - The Phase 00 specification defines the first task. No implementation is authorized until the user approves Phase 00.
@@ -28,4 +31,4 @@
 10. Keep the first version local-first for macOS with Blender CLI and Godot GLB validation later.
 
 ## Workflow
-Read `docs/phase-00/CODEX_START.md`. Obtain the full original architecture and Phase 00 specifications from the repository's accompanying transfer bundle before modifying contracts. If originals are missing, explicitly report this blocker and do not invent an authoritative substitute.
+Read `docs/phase-00/CODEX_START.md`. Read the full original architecture and Phase 00 specifications already present in the repository, plus the V0.2 addendum, before modifying contracts. If originals are missing, explicitly report this blocker and do not invent an authoritative substitute.
