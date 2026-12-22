@@ -74,6 +74,40 @@ for t in recovery intent_faults; do PYTHONPATH=. .venv/bin/python tests/pilot/$t
 
 真实 Transport 已实现并通过离线测试，线上调用未验收。
 
+## 02A.5.1 状态机加固（最小补丁）
+
+本轮只做最小可靠性补丁，保留 record_receipt / settle_receipt / commit_output 三阶段架构。
+
+### 修复前失败证据（基线 `191d6f7`）
+
+| 测试 | 基线失败 |
+|---|---|
+| `test_claim_blocked_by_breach` | B 在 A 超预算后仍被发送，`sent` 含 1 个请求 |
+| `test_invalid_usage_stays_unknown` | 非法 Usage 落入 `failed` 终态而非保持 unknown |
+| `test_refusal_and_truncation_no_draft` | refusal/length/content_filter/非 assistant 仍生成草稿（`succeeded`） |
+| `test_acknowledge_cas` | acknowledge 未推进 `row_version`（2 != 3） |
+
+### 修复内容
+
+- 新增 `gate()`：在 `claim()` 与发送边界检查未确认 `budget_breach`、累计占用仍在授权预算内、费率/请求参数/预留仍有效；门禁失败将 queued 任务取消为 `not_sent`，不会调用 Transport。
+- `commit_output` 显式要求收费任务已完成费用结算（`settled`），否则绝不进入资产提交阶段；非法 Usage 保持 `unknown_outcome` 可核账。
+- `write` 进入 unknown 时记录 `recovery`：有已存回执为 `receipt`，无回执为 `external_invoice`，不把未知金额写成 0，也不释放未知占用。
+- `openai_http.generate` 仅在 `finish_reason==stop`、无 refusal、role==assistant 且 content 为合法字符串时返回可解析内容；否则 content 为 null，费用照常结算。
+- `acknowledge` 更新 `row_version` 与 `updated_at`，保留审计中的人工原因与时间，并遵循 CAS/幂等；人工确认后仍重新检查剩余预算。
+
+### 修复后通过证据
+
+- 上述 4 个新测试全部通过；style 全量 29 OK（原 25 + 新增 4）。
+- contract 8 OK、local 8 OK、pilot 20 OK；TypeScript/Vite 通过（主包 825.36 kB）。
+- Chromium 01A、02A 手工与 synthetic、01B Pilot 全通过；audit、gates、recovery、intent_faults 退出 0。
+
+- 实际受测代码 SHA：`fb2dd8517e5a78da3d765f50d769df6a30c08ad2`
+- 最终提交 SHA：本证据提交（仅更新本文件）
+
+### 尚未实现的外部账单核对
+
+无已存回执的 unknown 任务被标记为 `recovery=external_invoice`；供应商最终发票核对、账单文件解析与人工调额仍是后续真实付费验收事项，本轮未实现、未调用真实收费 API。
+
 ## 剩余风险
 
 - `project` 预算按累计占用（含 `pending_invoice` 的 `estimated_cost`）保守计算，发票核对前不释放。
