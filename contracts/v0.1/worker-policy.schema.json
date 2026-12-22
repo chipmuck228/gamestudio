@@ -1,0 +1,18 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"urn:game-asset-studio:worker-policy:0.1",
+  "allOf":[
+    {"$ref":"urn:game-asset-studio:job-io:0.1"},
+    {
+      "if":{"required":["input_refs"],"properties":{"job_type":{"const":"build"}}},
+      "then":{"properties":{
+        "input_refs":{"contains":{"properties":{"kind":{"const":"model_plan"}}}},
+        "tool_profile":{"properties":{"builder_id":{"type":"string"},"builder_version":{"type":"string"}}}
+      }}
+    },
+    {
+      "if":{"required":["status"],"properties":{"status":{"not":{"const":"succeeded"}}}},
+      "then":{"properties":{"output_artifacts":{"maxItems":0}}}
+    }
+  ]
+}

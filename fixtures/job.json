@@ -1,0 +1,55 @@
+[
+  {
+    "schema_version": "0.1",
+    "job_id": "job_001",
+    "attempt_id": "try_001",
+    "fence": 1,
+    "job_type": "build",
+    "subject_id": "P05",
+    "project_id": "prj_sakura",
+    "input_refs": [
+      {
+        "kind": "model_plan",
+        "entity_id": "plan_P05",
+        "revision_id": "rev_001",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    ],
+    "input_artifacts": [],
+    "tool_profile": {
+      "tool_id": "blender",
+      "version": "unverified-pilot",
+      "builder_id": "primitive_builder",
+      "builder_version": "0.1",
+      "fingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "seed": 42,
+    "limits": {
+      "timeout_seconds": 600,
+      "max_output_bytes": 104857600,
+      "max_triangles": 3000
+    },
+    "output_rel_dir": "output"
+  },
+  {
+    "schema_version": "0.1",
+    "job_id": "sample",
+    "attempt_id": "sample",
+    "fence": 1,
+    "job_type": "suggest_style",
+    "status": "succeeded",
+    "output_artifacts": [],
+    "safe_log": {
+      "role": "sample",
+      "relative_path": "sample",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bytes": 1,
+      "mime": "sample"
+    },
+    "tool_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "provider_request_id": "sample",
+    "cost_usage": null,
+    "error": null,
+    "metrics": []
+  }
+]

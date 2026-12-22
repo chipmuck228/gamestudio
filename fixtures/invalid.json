@@ -1,0 +1,12 @@
+[
+ ["structure/1", "schema_version", "9"],
+ ["structure/1", "payload.dimensions_m.width", -1],
+ ["structure/1", "payload.required_components", []],
+ ["structure/2", "payload.operations.0.op", "python"],
+ ["structure/2", "payload.operations.0.script", "blocked"],
+ ["job", "0.output_rel_dir", "../escape"],
+ ["job", "1.safe_log.relative_path", "/tmp/x"],
+ ["job", "1.safe_log.relative_path", "../escape"],
+ ["api", "0.actor_type", "human"],
+ ["api", "0.command", "force_publish"]
+]

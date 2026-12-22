@@ -1,0 +1,135 @@
+{
+  "deny_artifact": {
+    "rule": "ARCH-022",
+    "test": "test_scenario_inputs",
+    "evidence": "static-only",
+    "runtime": "not-run",
+    "phase": "01B"
+  },
+  "stale_edit": {
+    "rule": "INV-03",
+    "test": "test_scenario_inputs",
+    "evidence": "static-only",
+    "runtime": "not-run",
+    "phase": "01A"
+  },
+  "unsafe_cloud": {
+    "rule": "ARCH-022",
+    "test": "test_scenario_inputs",
+    "evidence": "static-only",
+    "runtime": "not-run",
+    "phase": "07"
+  },
+  "late_result": {
+    "rule": "INV-08",
+    "test": "test_scenario_inputs",
+    "evidence": "static-only",
+    "runtime": "not-run",
+    "phase": "01B"
+  },
+  "bbox": {
+    "rule": "INV-14",
+    "test": "test_scenario_inputs",
+    "evidence": "static-only",
+    "runtime": "not-run",
+    "phase": "03"
+  },
+  "duplicates": {
+    "rule": "INV-05",
+    "test": "test_scenario_inputs",
+    "evidence": "static-only",
+    "runtime": "not-run",
+    "phase": "03"
+  },
+  "unknown_material": {
+    "rule": "INV-14",
+    "test": "test_scenario_inputs",
+    "evidence": "static-only",
+    "runtime": "not-run",
+    "phase": "04"
+  },
+  "missing": {
+    "rule": "INV-04",
+    "test": "test_scenario_inputs",
+    "evidence": "static-only",
+    "runtime": "not-run",
+    "phase": "01B"
+  },
+  "cross_project": {
+    "rule": "INV-04",
+    "test": "test_scenario_inputs",
+    "evidence": "static-only",
+    "runtime": "not-run",
+    "phase": "01B"
+  },
+  "cycle": {
+    "rule": "INV-04",
+    "test": "test_scenario_inputs",
+    "evidence": "static-only",
+    "runtime": "not-run",
+    "phase": "01B"
+  },
+  "digest": {
+    "rule": "INV-03",
+    "test": "test_scenario_inputs",
+    "evidence": "static-only",
+    "runtime": "not-run",
+    "phase": "01B"
+  },
+  "old_review": {
+    "rule": "INV-03",
+    "test": "test_scenario_inputs",
+    "evidence": "static-only",
+    "runtime": "not-run",
+    "phase": "01B"
+  },
+  "qa": {
+    "rule": "INV-06",
+    "test": "test_scenario_inputs",
+    "evidence": "static-only",
+    "runtime": "not-run",
+    "phase": "01B"
+  },
+  "rights": {
+    "rule": "INV-10",
+    "test": "test_scenario_inputs",
+    "evidence": "static-only",
+    "runtime": "not-run",
+    "phase": "01B"
+  },
+  "publish": {
+    "rule": "INV-01",
+    "test": "test_scenario_inputs",
+    "evidence": "static-only",
+    "runtime": "not-run",
+    "phase": "01B"
+  },
+  "duplicate_version": {
+    "rule": "INV-02",
+    "test": "test_scenario_inputs",
+    "evidence": "static-only",
+    "runtime": "not-run",
+    "phase": "01B"
+  },
+  "manual": {
+    "rule": "INV-07",
+    "test": "test_scenario_inputs",
+    "evidence": "static-only",
+    "runtime": "not-run",
+    "phase": "01B"
+  },
+  "paid": {
+    "rule": "INV-09",
+    "test": "test_scenario_inputs",
+    "evidence": "static-only",
+    "runtime": "not-run",
+    "phase": "02"
+  },
+  "review": {
+    "rule": "INV-01",
+    "test": "test_review",
+    "evidence": "schema",
+    "runtime": "not-run",
+    "phase": "01B"
+  }
+}
