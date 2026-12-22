@@ -26,6 +26,15 @@ class Store:
                 PRAGMA user_version=1;
                 COMMIT;
                 """)
+            if version in (0,1):
+                db.executescript("""
+                BEGIN IMMEDIATE;
+                CREATE TABLE pilot(pid TEXT PRIMARY KEY REFERENCES projects, state TEXT NOT NULL);
+                CREATE TABLE events(seq INTEGER PRIMARY KEY, pid TEXT, event TEXT);
+                CREATE TABLE intents(pid TEXT, version INTEGER, state TEXT, body TEXT, PRIMARY KEY(pid,version));
+                PRAGMA user_version=2;
+                COMMIT;
+                """)
         if self.ready():
             raise RuntimeError("Storage or database migration check failed")
 
@@ -44,7 +53,7 @@ class Store:
         blockers = []
         try:
             with self.transaction(True) as db:
-                if db.execute("pragma user_version").fetchone()[0] != 1:
+                if db.execute("pragma user_version").fetchone()[0] != 2:
                     blockers.append("migration")
                 db.execute(
                     "select project_id,name,created_at,row_version,archived from projects limit 0"

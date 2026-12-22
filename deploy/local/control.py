@@ -49,7 +49,10 @@ def serve():
             else False
         )
 
-    app = build(Store(root), port, owns_lock)
+    from packages.pipeline.coordinator import launch
+    store = Store(root)
+    app = build(store, port, owns_lock)
+    launch(store)
     server = uvicorn.Server(uvicorn.Config(app, access_log=False, proxy_headers=False))
     info = dict(pid=os.getpid(), port=port, nonce=secrets.token_hex(16))
 
