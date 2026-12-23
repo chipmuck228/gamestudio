@@ -86,6 +86,54 @@ class Scenes(test_api.unittest.TestCase):
         )
         return t
 
+    def make_style(self, name, art="Dawn"):
+        v = self.c.get(self.surl).json()["version"]
+        payload = style_payload()
+        payload.update(name=name, art_direction=art)
+        self.post(
+            "records",
+            "new_revision",
+            dict(kind="style_profile", entity_id=None, base_ref=None, input_refs=[], expected_row_version=v, payload=payload),
+            url=self.surl,
+        )
+        ref = self.c.get(self.surl).json()["history"][-1]["ref"]
+        self.post(
+            "reviews",
+            "submit_review",
+            dict(target_ref=ref, decision="approve", gate="style", reason="ok", evidence_refs=[], waived_advisory_codes=[], expected_row_version=v + 1),
+            confirm="budget-production-" + ref["content_sha256"],
+            url=self.surl,
+        )
+        self.post("select", "select_style", dict(target_ref=ref, expected_row_version=v + 2), url=self.surl)
+        return ref
+
+    def make_scene(self, title, style):
+        data = provider.png(320, 180)
+        art = self.upload(data).json()
+        pure = {k: art[k] for k in ("role", "relative_path", "sha256", "bytes", "mime")}
+        payload = self.scene(pure, style=style)
+        payload["title"] = title
+        v = self.c.get(self.url).json()["version"]
+        self.post("records", "new_revision", dict(kind="scene_reference", entity_id=None, base_ref=None, input_refs=[], expected_row_version=v, payload=payload))
+        ref = self.c.get(self.url).json()["history"][-1]["ref"]
+        self.post(
+            "reviews",
+            "submit_review",
+            dict(target_ref=ref, decision="approve", gate="scene", reason="ok", evidence_refs=[], waived_advisory_codes=[], expected_row_version=v + 1),
+            confirm="scene-production-" + ref["content_sha256"],
+        )
+        self.post("select", "select_scene", dict(target_ref=ref, expected_row_version=v + 2))
+        return ref
+
+    def test_style_scoped_selection(self):
+        a = self.approve_style()
+        a1 = self.make_scene("A1", a)
+        b = self.make_style("B", "Night")
+        b1 = self.make_scene("B1", b)
+        self.assertEqual(self.c.get(self.url + "/current").json(), b1)
+        self.post("select", "select_style", dict(target_ref=a, expected_row_version=self.c.get(self.surl).json()["version"]), url=self.surl)
+        self.assertEqual(self.c.get(self.url + "/current").json(), a1)
+
     def upload(self, data=b"", mime="image/png", key=None):
         return self.c.post(
             self.url + "/upload",

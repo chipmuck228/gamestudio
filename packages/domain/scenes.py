@@ -22,7 +22,7 @@ def check(scene):
 
 
 def snapshot(db, pid):
-    s = dict(version=0, heads={}, reviews={}, current=None, history=[])
+    s = dict(version=0, heads={}, reviews={}, current=None, selections={}, history=[])
     for seq, digest, data in db.execute(
         "SELECT seq,digest,data FROM scene_events WHERE pid=? ORDER BY seq", (pid,)
     ):
@@ -31,7 +31,13 @@ def snapshot(db, pid):
         require(obj["project_id"] == pid, "foreign")
         s["version"] = seq
         if obj.get("command") == "select_scene":
-            s["current"] = obj["target_ref"]
+            target = obj["target_ref"]
+            s["current"] = target
+            for item in s["history"]:
+                if item["ref"] == target and item["ref"]["kind"] == "scene_reference":
+                    style_ref = item["record"]["payload"]["style"]
+                    s["selections"][json.dumps(style_ref, sort_keys=True)] = target
+                    break
             continue
         validate(obj)
         ref = {k: obj[k] for k in ("entity_id", "revision_id", "kind")}

@@ -56,6 +56,11 @@ def attach(app, store):
             state = scenes.snapshot(db, pid)
             style = style_snapshot(db, pid)
             state["style"] = style
+            if style.get("current"):
+                key = json.dumps(style["current"], sort_keys=True)
+                state["current"] = state["selections"].get(key)
+            else:
+                state["current"] = None
             for item in state["history"]:
                 if item["ref"]["kind"] != "scene_reference":
                     item["approved"] = False
@@ -90,7 +95,9 @@ def attach(app, store):
         with store.transaction() as db:
             get(db, request.state.actor, pid)
             s = scenes.snapshot(db, pid)
-            ref = s["current"]
+            style = style_snapshot(db, pid)
+            key = json.dumps(style["current"], sort_keys=True) if style.get("current") else None
+            ref = s["selections"].get(key) if key else None
             return ref if current_is_valid(db, store, pid, ref) else None
 
     @app.get(base + "/artifacts/{sha256}/content")

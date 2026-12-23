@@ -84,3 +84,13 @@
 
 - 受测代码 SHA：`8f5b8e50246d2b3a2d5fd314b1fcac5fdf2cd6dc`
 - 最终 SHA：本证据提交（仅更新本文件）
+
+## 02B.Project 作用域选择修复
+
+- `packages/domain/scenes.py` 在重放 `select_scene` 时按目标 SceneReference 的精确 `payload.style` 建立 `selections` 映射，保留每个 StyleProfile Ref 的最近选定参考图；`current` 仅作兼容的最近选择。
+- `apps/api/scenes.py` 的 `/scenes` 与 `/scenes/current` 按当前有效 StyleProfile Ref 从 `selections` 求值，实现 A→B→A 与 A1→A2→A1 的恢复，不依赖单一 project 级 current。
+- 新增 `tests/scene/test_scenes.py::test_style_scoped_selection`：A1→B1→切回 A 恢复 A1。
+
+### 回归
+
+- contract 8、local 8、style 30、scene 10、pilot 20 全通过；TypeScript/Vite 通过；02B 手工场景 Chromium 通过。
