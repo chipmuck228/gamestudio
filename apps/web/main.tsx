@@ -69,6 +69,7 @@ function App() {
     [name, setName] = useState(""),
     [tools, setTools] = useState<Record<string, any>>(),
     [styleMode, setStyleMode] = useState<{ mode: string; hint: string }>(),
+    [aiProviders, setAiProviders] = useState<Record<string, any>>(),
     [styleDirty, setStyleDirty] = useState(false),
     [sceneDirty, setSceneDirty] = useState(false),
     [status, setStatus] = useState("");
@@ -208,6 +209,7 @@ function App() {
         await check();
         setTools(await api("/capabilities"));
         setStyleMode(await api("/style/mode"));
+        setAiProviders(await api("/api/v1/ai/providers"));
       });
   }
   function edit(action: string) {
@@ -442,6 +444,21 @@ function App() {
                   <p className="kicker">AI 运行模式</p>
                   <h3>{styleMode.mode}</h3>
                   <p>{styleMode.hint}</p>
+                </div>
+              )}
+              {aiProviders && (
+                <div className="card">
+                  <p className="kicker">AI Provider 配置</p>
+                  {Object.entries(aiProviders).map(([name, p]: any) => (
+                    <div className="row" key={name}>
+                      {name}
+                      <em>
+                        {p.key_set ? "已配置 Key" : "未配置 Key"} ·{" "}
+                        {Object.values(p.models).join(", ") || "无模型"} · {p.proxy || "直连"}
+                      </em>
+                    </div>
+                  ))}
+                  <p className="muted">真实收费调用默认关闭；Key 仅服务端保存。</p>
                 </div>
               )}
               {blockers && (

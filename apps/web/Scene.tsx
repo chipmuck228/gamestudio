@@ -36,11 +36,18 @@ export function Scene({
   const [ref, pick] = useState<any>(null);
   const [drafting, setDrafting] = useState(false);
   const [brief, typeBrief] = useState("");
+  const [sceneTemplates, setSceneTemplates] = useState<any[]>([]);
   const [reason, note] = useState("");
   const [err, error] = useState("");
   const [busy, wait] = useState(false);
   const gen = useRef(0);
   const booted = useRef(false);
+  useEffect(() => {
+    fetch("/api/v1/templates/scenes")
+      .then((r) => r.json())
+      .then(setSceneTemplates)
+      .catch(() => {});
+  }, []);
   const fileRef = useRef<HTMLInputElement>(null);
 
   async function load(savedId?: string) {
@@ -299,6 +306,25 @@ export function Scene({
                 value={brief}
                 onChange={(e) => typeBrief(e.target.value)}
               />
+              {sceneTemplates.length > 0 && (
+                <select
+                  aria-label="场景模板"
+                  defaultValue=""
+                  onChange={(e) => {
+                    const t = sceneTemplates.find((x) => x.id === e.target.value);
+                    if (t)
+                      typeBrief(
+                        `${t.title}，${t.theme}。元素：${t.elements.join("、")}；` +
+                          `${t.composition}；${t.time}；范围：${t.scope}。${t.creative_requirements}`,
+                      );
+                  }}
+                >
+                  <option value="">选择场景模板</option>
+                  {sceneTemplates.map((t) => (
+                    <option key={t.id} value={t.id}>{t.title}</option>
+                  ))}
+                </select>
+              )}
               <button
                 className="primary"
                 disabled={busy || s.mode !== "synthetic"}
