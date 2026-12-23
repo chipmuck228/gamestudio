@@ -130,6 +130,8 @@ def attach(app, store):
     styles.attach(app,store)
     from . import scenes
     scenes.attach(app,store)
+    from . import extraction
+    extraction.attach(app,store)
     base = "/api/v1/projects/{pid}/"
     # A successful transfer is necessary, never sufficient, for human review.
     from collections import deque

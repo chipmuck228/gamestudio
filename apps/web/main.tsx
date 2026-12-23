@@ -1,5 +1,6 @@
 import { Style } from "./Style";
 import { Scene } from "./Scene";
+import { Extraction } from "./Extraction";
 import { Pilot } from "./Pilot";
 import { Overview } from "./Overview";
 import { StageEmpty } from "./Stages";
@@ -527,6 +528,13 @@ function App() {
                   csrf={csrf}
                   onDirty={setSceneDirty}
                   onBackStyle={() => navigate(1)}
+                />
+              ) : view === 3 && current ? (
+                <Extraction
+                  key={"extraction" + current.project_id}
+                  pid={current.project_id}
+                  csrf={csrf}
+                  onBackScene={() => navigate(2)}
                 />
               ) : view === 9 && current ? (
                 <>
