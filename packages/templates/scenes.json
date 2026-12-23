@@ -1,0 +1,8 @@
+[
+ {"id":"modern_city","title":"现代都市街区","theme":"现代都市","elements":["建筑立面","道路","路灯","招牌","行道树"],"composition":"纵深街道，正交视角","time":"白天","scope":"街道一段","creative_requirements":"避免现实品牌，建筑比例以游戏尺度简化"},
+ {"id":"town_square","title":"小镇商业广场","theme":"小镇","elements":["店铺","广场地面","喷泉","遮阳棚","长椅"],"composition":"广场环绕店铺，中心留白","time":"午后","scope":"广场及周边门面","creative_requirements":"突出小镇生活气息，不做复杂人群"},
+ {"id":"school","title":"学校","theme":"校园","elements":["教学楼","操场","校门","花坛","自行车棚"],"composition":"入口望向主楼","time":"清晨","scope":"校园主入口区","creative_requirements":"简洁校园元素，不做真实校徽"},
+ {"id":"forest","title":"森林","theme":"自然","elements":["树木","岩石","小径","蕨类","光线"],"composition":"林间小径纵深感","time":"薄雾清晨","scope":"林间一段","creative_requirements":"层次丰富植被，保持低多边形可控"},
+ {"id":"seaport","title":"海滨港口","theme":"海滨","elements":["栈桥","船只","集装箱","缆绳","灯塔"],"composition":"岸边望向海面","time":"黄昏","scope":"港口作业区","creative_requirements":"不做真实航运品牌，水面以风格化表现"},
+ {"id":"indoor_shop","title":"室内商店","theme":"室内","elements":["货架","柜台","商品","灯具","窗户"],"composition":"店内全景，入口在前","time":"夜晚","scope":"单个店铺室内","creative_requirements":"避免真实商品品牌，聚焦陈列与光照"}
+]

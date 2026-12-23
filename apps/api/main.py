@@ -169,6 +169,23 @@ def build(store, port, coordinator=None):
         from packages.providers.style import mode,hint
         return {"mode": mode(), "hint": hint()}
 
+    @app.get("/api/v1/templates/styles")
+    def style_templates():
+        import json
+        from pathlib import Path
+        return json.loads(Path("packages/templates/styles.json").read_text())
+
+    @app.get("/api/v1/templates/scenes")
+    def scene_templates():
+        import json
+        from pathlib import Path
+        return json.loads(Path("packages/templates/scenes.json").read_text())
+
+    @app.get("/api/v1/ai/providers")
+    def ai_providers():
+        from packages.providers import ai
+        return ai.all_status()
+
     @app.get("/projects")
     def projects(
         req: Request,
