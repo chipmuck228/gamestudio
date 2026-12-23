@@ -46,6 +46,8 @@ export function Style({
   const [brief, typeBrief] = useState(""),
     [compare, against] = useState("");
   const [drafting, setDrafting] = useState(false);
+  const [templates, setTemplates] = useState<any[]>([]);
+  const [templateId, setTemplateId] = useState("");
   const generation = useRef(0);
   const slot = "style-mutation:" + pid;
   const [pending, remember] = useState<any>(() =>
@@ -53,6 +55,19 @@ export function Style({
   );
   const [verified, verify] = useState("");
   const sending = useRef(false);
+  useEffect(() => {
+    fetch("/api/v1/templates/styles")
+      .then((r) => r.json())
+      .then(setTemplates)
+      .catch(() => {});
+  }, []);
+  function adoptTemplate() {
+    const t = templates.find((x) => x.name === templateId);
+    if (!t) return;
+    pick(null);
+    edit(t);
+    setDrafting(true);
+  }
   function forget(key: string) {
     if (JSON.parse(localStorage.getItem(slot) || "null")?.key === key)
       localStorage.removeItem(slot);
@@ -366,6 +381,19 @@ export function Style({
               手工创建风格
             </button>
           </div>
+          {templates.length > 0 && (
+            <div className="strip">
+              <select value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
+                <option value="">选择风格模板</option>
+                {templates.map((t) => (
+                  <option key={t.name} value={t.name}>{t.name}</option>
+                ))}
+              </select>
+              <button disabled={busy || !!pending || !templateId} onClick={adoptTemplate}>
+                使用模板创建草稿
+              </button>
+            </div>
+          )}
           <p className="mode-note">{s.hint}</p>
         </section>
       ) : (

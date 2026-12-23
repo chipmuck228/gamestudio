@@ -9,7 +9,7 @@ if Path(".env").exists():
     for line in Path(".env").read_text().splitlines():
         if line.strip() and not line.startswith("#"):
             key, value = line.split("=", 1)
-            if key not in ("PORT", "HOST", "DATA_ROOT", "BLENDER_PATH", "GODOT_PATH","STYLE_PROVIDER","STYLE_TEST","STYLE_API_KEY","STYLE_PAID","STYLE_MODEL","STYLE_PRICING","SCENE_PROVIDER","SCENE_TEST"):
+            if key not in ("PORT", "HOST", "DATA_ROOT", "BLENDER_PATH", "GODOT_PATH","STYLE_PROVIDER","STYLE_TEST","STYLE_API_KEY","STYLE_PAID","STYLE_MODEL","STYLE_PRICING","SCENE_PROVIDER","SCENE_TEST","AI_GEMINI_API_KEY","AI_GEMINI_TEXT_MODEL","AI_GEMINI_VISION_MODEL","AI_GEMINI_IMAGE_MODEL","AI_GEMINI_PROXY","AI_DEEPSEEK_API_KEY","AI_DEEPSEEK_TEXT_MODEL","AI_DEEPSEEK_VISION_MODEL","AI_DEEPSEEK_PROXY","AI_OPENAI_API_KEY","AI_OPENAI_TEXT_MODEL","AI_OPENAI_VISION_MODEL","AI_OPENAI_IMAGE_MODEL","AI_OPENAI_PROXY"):
                 sys.exit("Unknown configuration: " + key)
             os.environ.setdefault(key, value)
 port = int(os.getenv("PORT", "8766"))

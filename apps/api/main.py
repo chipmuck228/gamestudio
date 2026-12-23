@@ -186,6 +186,27 @@ def build(store, port, coordinator=None):
         from packages.providers import ai
         return ai.all_status()
 
+    @app.post("/api/v1/ai/providers/{name}")
+    def ai_provider_save(name: str, body: dict, request: Request):
+        from packages.providers import ai
+        require_name = name in ai.PROVIDERS
+        if not require_name:
+            from packages.pipeline.core import Fault
+            raise Fault(404, "missing")
+        cfg = ai.load_config()
+        entry = cfg.setdefault(name, {})
+        if "api_key" in body and body["api_key"]:
+            entry["api_key"] = body["api_key"]
+        for kind in ("text", "vision", "image"):
+            key = kind + "_model"
+            if body.get(key):
+                entry[key] = body[key]
+        if "proxy" in body:
+            entry["proxy"] = body["proxy"]
+        cfg[name] = entry
+        ai.save_config(cfg)
+        return ai.status(name)
+
     @app.get("/projects")
     def projects(
         req: Request,

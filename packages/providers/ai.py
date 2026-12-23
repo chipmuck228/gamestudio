@@ -2,7 +2,9 @@
 
 import os
 import re
+import json
 import httpx
+from pathlib import Path
 
 PROVIDERS = {
     "gemini": {
@@ -23,12 +25,29 @@ PROVIDERS = {
 }
 
 
+def config_path():
+    return Path(os.getenv("DATA_ROOT", ".local")) / "ai.json"
+
+
+def load_config():
+    try:
+        return json.loads(config_path().read_text())
+    except Exception:
+        return {}
+
+
+def save_config(cfg):
+    config_path().parent.mkdir(parents=True, exist_ok=True)
+    config_path().write_text(json.dumps(cfg, sort_keys=True, indent=2))
+
+
 def env(name):
-    return os.getenv("AI_" + name.upper() + "_" + "API_KEY", "")
+    return os.getenv("AI_" + name.upper() + "_" + "API_KEY") or load_config().get(name, {}).get("api_key", "")
 
 
 def model(name, kind):
-    return os.getenv(f"AI_{name.upper()}_{kind.upper()}_MODEL", "")
+    key = f"AI_{name.upper()}_{kind.upper()}_MODEL"
+    return os.getenv(key) or load_config().get(name, {}).get(kind + "_model", "")
 
 
 def status(name):
@@ -57,12 +76,30 @@ def all_status():
 def client(name, timeout=30):
     cfg = PROVIDERS[name]
     proxy = os.getenv(f"AI_{name.upper()}_PROXY", cfg["default_proxy"])
+    transport = httpx.HTTPTransport(proxy=proxy or None, trust_env=False)
     return httpx.Client(
         base_url=cfg["base"],
         timeout=timeout,
-        proxy=proxy or None,
+        transport=transport,
+        follow_redirects=False,
         headers={"Authorization": "Bearer " + env(name)} if env(name) else {},
     )
+
+
+def chat_endpoint(name):
+    return "/v1/chat/completions" if name != "gemini" else "/v1beta/models/{model}:generateContent"
+
+
+def adapters(name):
+    """Return closed adapters. Real calls remain disabled until authorized."""
+
+    def complete(prompt, model=None):
+        if not env(name) or not allowed(name, "text", model or model(name, "text")):
+            raise RuntimeError("provider not authorized")
+        with client(name) as c:
+            return c, chat_endpoint(name)
+
+    return {"complete": complete}
 
 
 def allowed(name, kind, requested):
