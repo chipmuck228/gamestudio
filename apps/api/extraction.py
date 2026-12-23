@@ -9,6 +9,19 @@ from .service import get
 from .scenes import verify_artifact
 
 
+def resolve_context(db, store, pid):
+    style = style_snapshot(db, pid).get("current")
+    scene = scenes_domain.current_ref(db, pid)
+    require(style and scene, "context", 409)
+    s = scenes_domain.snapshot(db, pid)
+    scene_payload = next(
+        (x["record"]["payload"] for x in s["history"] if x["ref"] == scene), None
+    )
+    require(scene_payload is not None, "context", 409)
+    verify_artifact(store, pid, scene_payload["image"])
+    return style, scene, scene_payload
+
+
 def attach(app, store):
     base = "/api/v1/projects/{pid}/extraction"
 
@@ -17,8 +30,11 @@ def attach(app, store):
         with store.transaction() as db:
             get(db, request.state.actor, pid)
             s = extraction.snapshot(db, pid)
+            style, scene, _ = resolve_context(db, store, pid)
             s["scene"] = scene_snapshot(db, pid)
             s["style"] = style_snapshot(db, pid)
+            s["current_style"] = style
+            s["current_scene"] = scene
             return s
 
     @app.post(base + "/{path}")
@@ -32,17 +48,6 @@ def attach(app, store):
         with store.transaction(True) as db:
             actor = request.state.actor
             get(db, actor, pid, True)
-            style = style_snapshot(db, pid).get("current")
-            scene = scenes_domain.current_ref(db, pid)
-            require(style and scene, "context", 409)
-            s = scenes_domain.snapshot(db, pid)
-            scene_payload = next(
-                (x["record"]["payload"] for x in s["history"] if x["ref"] == scene),
-                None,
-            )
-            require(scene_payload is not None, "context", 409)
-            verify_artifact(store, pid, scene_payload["image"])
-            context = dict(style=style, scene=scene)
             key = (actor, "extraction/" + pid, token)
             confirmation = request.headers.get("X-Confirm", "")
             digest = sha(encode([path, body, confirmation]))
@@ -53,6 +58,8 @@ def attach(app, store):
             if hit:
                 require(hit[0] == digest, "key_conflict", 409)
                 return json.loads(hit[1])
+            style, scene, _ = resolve_context(db, store, pid)
+            context = dict(style=style, scene=scene)
             if path in ("records", "reviews"):
                 extraction.mutate(db, pid, actor, path, body, confirmation, context)
                 state = extraction.snapshot(db, pid)

@@ -22,3 +22,13 @@
 - Manifest 保存/批准不再要求 Spec 已批准；允许先保存草稿 Spec、组装并审清单、再逐个审 Spec。
 - Spec 修订严格校验 entity_id/base_ref/kind/head/场景，禁止跨 kind 覆盖与伪造 parent。
 - Region 统一校验 image SHA、归一化 bbox；Manifest 实例映射校验。
+
+## 03A.Final 完整工作台
+
+- 后端：GET/records/reviews 统一 `resolve_context`（当前有效风格 + 经文件校验的当前参考图）；幂等回执在上下文校验前返回；Manifest 保存/批准不要求 Spec 提前批准；Spec/Manifest 严格修订门禁；Region 校验。
+- 前端 `apps/web/Extraction.tsx`：源图显示、bbox 数值编辑、资产元素新增/规格编辑/删除、include/defer/exclude、提取提示词复制、外部 JSON 导入、清单保存与批准、逐个规格批准。
+- 负例测试覆盖非法 bbox、清单未批 Spec、过期 Spec Ref、跨 kind 覆盖。
+
+### 回归
+
+- contract 8、local 8、style 30、scene 13、extraction 2、pilot 20 全通过；TypeScript/Vite 通过。

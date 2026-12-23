@@ -93,3 +93,26 @@ class Extraction(test_api.unittest.TestCase):
         v2 = self.c.get(self.url).json()["version"]
         self.post(self.url, "records", "new_revision", dict(kind="asset_manifest", entity_id=None, base_ref=None, input_refs=[], expected_row_version=v2, payload=manifest))
         self.assertEqual(len(self.c.get(self.url).json()["heads"]), 2)
+
+    def test_negatives(self):
+        style, scene = self.prepare_scene()
+        spec = self.spec_payload(style, scene)
+        # invalid bbox
+        spec["regions"] = [dict(image_sha256="0"*64, bbox_xywh_norm=[0,0,2,2], occlusion="none", confidence="high", observed="x", inferred=[])]
+        self.post(self.url, "records", "new_revision", dict(kind="asset_spec", entity_id=None, base_ref=None, input_refs=[], expected_row_version=0, payload=spec), status=422)
+        # valid spec draft
+        spec = self.spec_payload(style, scene)
+        rec = self.post(self.url, "records", "new_revision", dict(kind="asset_spec", entity_id=None, base_ref=None, input_refs=[], expected_row_version=0, payload=spec), key="r1")
+        sref = rec["record_ref"]
+        saved = next(x["record"]["payload"] for x in self.c.get(self.url).json()["history"] if x["ref"] == sref)
+        asset_id = saved["asset_id"]
+        # manifest save without spec approval should succeed
+        manifest = dict(scene=scene, definitions=[dict(asset_id=asset_id, name=saved["name"], category="prop", spec=sref, priority="P1", disposition="include", variant_of=None)], instances=[])
+        self.post(self.url, "records", "new_revision", dict(kind="asset_manifest", entity_id=None, base_ref=None, input_refs=[], expected_row_version=1, payload=manifest))
+        # stale spec ref after revision
+        rev = self.post(self.url, "records", "new_revision", dict(kind="asset_spec", entity_id=sref["entity_id"], base_ref=sref, input_refs=[], expected_row_version=2, payload=dict(spec, name="V2")))
+        sref2 = rev["record_ref"]
+        stale_manifest = dict(manifest, definitions=[dict(asset_id=asset_id, name=saved["name"], category="prop", spec=sref, priority="P1", disposition="include", variant_of=None)])
+        self.post(self.url, "records", "new_revision", dict(kind="asset_manifest", entity_id=None, base_ref=None, input_refs=[], expected_row_version=3, payload=stale_manifest), status=409)
+        # cross-kind override
+        self.post(self.url, "records", "new_revision", dict(kind="asset_manifest", entity_id=sref2["entity_id"], base_ref=sref2, input_refs=[], expected_row_version=3, payload=manifest), status=409)
