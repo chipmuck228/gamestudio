@@ -21,6 +21,7 @@ export function Extraction({
   const [tris, setTris] = useState(500);
   const [jsonImport, setJsonImport] = useState("");
   const [disposition, setDisposition] = useState("include");
+  const [dispositions, setDispositions] = useState<Record<string, string>>({});
 
   async function load() {
     const r = await fetch(url);
@@ -55,7 +56,8 @@ export function Extraction({
       (s?.history || []).filter(
         (x: any) =>
           x.ref.kind === "asset_manifest" &&
-          s.heads[x.ref.entity_id]?.revision_id === x.ref.revision_id,
+          s.heads[x.ref.entity_id]?.revision_id === x.ref.revision_id &&
+          (!s.current_scene || x.record.payload.scene?.revision_id === s.current_scene.revision_id),
       ),
     [s],
   );
@@ -87,7 +89,7 @@ export function Extraction({
 
   function specPayload(assetId?: string) {
     return {
-      asset_id: assetId || "",
+      asset_id: assetId || "pending",
       name,
       category,
       style: s.current_style,
@@ -137,7 +139,7 @@ export function Extraction({
   }
 
   async function saveSpec() {
-    await send("records", {
+    const ok = await send("records", {
       command: "new_revision",
       payload: {
         kind: "asset_spec",
@@ -148,8 +150,10 @@ export function Extraction({
         payload: specPayload(),
       },
     });
-    setName("");
-    setObs("待补充观察");
+    if (ok) {
+      setName("");
+      setObs("待补充观察");
+    }
   }
 
   async function approve(ref: any, kind: string) {
@@ -188,7 +192,7 @@ export function Extraction({
             category: x.record.payload.category,
             spec: x.ref,
             priority: "P1",
-            disposition,
+            disposition: dispositions[x.ref.entity_id] || "include",
             variant_of: null,
           })),
           instances: [],
@@ -198,23 +202,69 @@ export function Extraction({
   }
 
   async function importJson() {
+    wait(true);
+    error("");
     try {
       const parsed = JSON.parse(jsonImport);
       for (const item of parsed) {
-        setName(item.name || "导入资产");
-        setCategory(item.category || "prop");
-        setObs(item.observations?.[0] || "外部导入");
-        setDims([
-          item.dimensions_m?.width || 1,
-          item.dimensions_m?.depth || 1,
-          item.dimensions_m?.height || 1,
-        ]);
-        setTris(item.triangle_budget || 500);
-        await saveSpec();
+        const page = await (await fetch(url)).json();
+        const payload = {
+          asset_id: "pending",
+          name: item.name || "导入资产",
+          category: item.category || "prop",
+          style: page.current_style,
+          scene: page.current_scene,
+          regions: item.regions || [],
+          observations: item.observations || ["外部导入"],
+          inferences: item.inferences || [],
+          dimensions_m: item.dimensions_m || {
+            width: 1, depth: 1, height: 1, tolerance_fraction: 0.1, basis: "estimated",
+          },
+          required_components: item.required_components || ["body"],
+          excluded_components: item.excluded_components || [],
+          reference_views: item.reference_views || [],
+          reference_mode: item.reference_mode || "not_required",
+          build_route: item.build_route || "manual",
+          triangle_budget: item.triangle_budget || 500,
+          texture_max_edge: item.texture_max_edge || 512,
+          collision_policy: item.collision_policy || "box",
+          lod_required: !!item.lod_required,
+          origin: "base_center",
+          orientation: "blender_z_up_front_minus_y",
+          provenance: item.provenance || [
+            {
+              source_type: "user", source_label: "外部导入", rights: "owned",
+              evidence: [], provider: null, model: null, prompt_sha256: null,
+            },
+          ],
+        };
+        const r = await fetch(url + "/records", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRF-Token": csrf,
+            "Idempotency-Key": crypto.randomUUID(),
+          },
+          body: JSON.stringify({
+            command: "new_revision",
+            payload: {
+              kind: "asset_spec",
+              entity_id: null,
+              base_ref: null,
+              input_refs: [],
+              expected_row_version: page.version,
+              payload,
+            },
+          }),
+        });
+        if (!r.ok) throw Error((await r.json())?.error?.code || "导入失败");
       }
       setJsonImport("");
+      await load();
     } catch (e) {
       error("JSON 导入失败：" + (e as Error).message);
+    } finally {
+      wait(false);
     }
   }
 
@@ -284,6 +334,14 @@ export function Extraction({
         {specs.map((x: any) => (
           <div className="job-row" key={x.ref.revision_id}>
             <p>{x.record.payload.name} · {x.record.payload.category} · {s.reviews[x.ref.entity_id]?.decision || "草稿"}</p>
+            <select
+              value={dispositions[x.ref.entity_id] || "include"}
+              onChange={(e) => setDispositions({ ...dispositions, [x.ref.entity_id]: e.target.value })}
+            >
+              <option value="include">include</option>
+              <option value="defer">defer</option>
+              <option value="exclude">exclude</option>
+            </select>
             <button disabled={busy || s.reviews[x.ref.entity_id]?.decision === "approve"} onClick={() => approve(x.ref, "spec")}>批准规格</button>
           </div>
         ))}

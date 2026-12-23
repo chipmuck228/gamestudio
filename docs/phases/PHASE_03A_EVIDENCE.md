@@ -32,3 +32,8 @@
 ### 回归
 
 - contract 8、local 8、style 30、scene 13、extraction 2、pilot 20 全通过；TypeScript/Vite 通过。
+
+## 03A 实际运行验收修正
+
+- Extraction.tsx 新增规格使用占位合法 asset_id，服务端覆盖真实 ID；保存失败不清空表单；JSON 导入直接按每次最新 row_version 提交；disposition 按资产独立；清单按精确 scene Ref 过滤。
+- 领域层：审批使用与 GET/records 相同的 context（style/scene）；Manifest 审批重查每个精确 Spec Ref；bbox 正数宽高与重复 definition/instance/mapping 校验。
