@@ -589,6 +589,18 @@ form button {
   margin-left: auto;
   color: #8fa5ad;
 }
+.extract-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.extract-form {
+  display: grid;
+  gap: 8px;
+}
+.extract-form .strip input {
+  min-width: 70px;
+}
 @media (max-width: 760px) {
   .app-sidebar {
     position: static;

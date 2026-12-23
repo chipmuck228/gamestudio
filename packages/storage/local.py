@@ -50,6 +50,9 @@ class Store:
                     db.execute("CREATE TABLE IF NOT EXISTS scene_jobs(id TEXT PRIMARY KEY,pid TEXT REFERENCES projects,body BLOB)")
                     db.execute("CREATE INDEX IF NOT EXISTS scene_owner ON scene_jobs(pid)")
                     db.execute("INSERT INTO modules VALUES('scene',1)")
+                if not db.execute("SELECT 1 FROM modules WHERE name='extraction'").fetchone():
+                    db.execute("CREATE TABLE IF NOT EXISTS extraction_events(pid TEXT REFERENCES projects, seq INTEGER, digest TEXT, data BLOB, PRIMARY KEY(pid,seq))")
+                    db.execute("INSERT INTO modules VALUES('extraction',1)")
                 db.commit()
         if self.ready():
             raise RuntimeError("Storage or database migration check failed")
@@ -78,10 +81,13 @@ class Store:
                     blockers.append("style")
                 if db.execute("SELECT version FROM modules WHERE name='scene'").fetchone()[0] != 1:
                     blockers.append("scene")
+                if db.execute("SELECT version FROM modules WHERE name='extraction'").fetchone()[0] != 1:
+                    blockers.append("extraction")
                 db.execute("SELECT pid,seq,digest,data FROM style_events LIMIT 0")
                 db.execute("SELECT id,pid,body FROM style_jobs LIMIT 0")
                 db.execute("SELECT pid,seq,digest,data FROM scene_events LIMIT 0")
                 db.execute("SELECT id,pid,body FROM scene_jobs LIMIT 0")
+                db.execute("SELECT pid,seq,digest,data FROM extraction_events LIMIT 0")
                 if not blockers:
                     # Exercise a real main-file write. Never commit a probe.
                     db.execute(
