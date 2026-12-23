@@ -56,7 +56,7 @@ try {
   await p.locator(".tag", { hasText: "当前生效" }).first().waitFor();
   await click("场景参考图");
   await title("场景参考图");
-  await click("＋ 新场景");
+  await click("＋ 新候选（手动）");
   await p.getByLabel("场景标题").fill("街角清晨");
   await p.getByLabel("正向提示词").fill("暖色街道，正交镜头");
   await p.locator('input[type="file"]').setInputFiles("tests/scene/fixture.png");

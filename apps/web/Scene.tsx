@@ -23,10 +23,12 @@ export function Scene({
   pid,
   csrf,
   onDirty,
+  onBackStyle,
 }: {
   pid: string;
   csrf: string;
   onDirty?: (dirty: boolean) => void;
+  onBackStyle?: () => void;
 }) {
   const url = "/api/v1/projects/" + pid + "/scenes";
   const [s, set] = useState<any>();
@@ -165,6 +167,25 @@ export function Scene({
     styleCurrent &&
     style.reviews[styleCurrent.entity_id]?.decision === "approve";
   const showGate = !styleCurrent || !styleApproved;
+  const stylePayload = styleCurrent
+    ? style.history.find(
+        (x: any) => x.ref.revision_id === styleCurrent.revision_id,
+      )?.record.payload
+    : null;
+  const effectiveBrief = brief.trim() || "通用场景参考图";
+  const buildPrompt = () => {
+    if (!stylePayload) return { positive: "", negative: "" };
+    const camera = stylePayload.camera || {};
+    return {
+      positive:
+        `${stylePayload.art_direction || ""}。${effectiveBrief}。` +
+        `${camera.projection || "orthographic"} 镜头，俯视 ${camera.pitch_degrees ?? 45}°、` +
+        `水平 ${camera.yaw_degrees ?? 0}°。几何：${stylePayload.geometry_style || ""}；` +
+        `材质：${stylePayload.material_style || ""}；色板：${(stylePayload.palette || []).join("、")}。`,
+      negative: (stylePayload.negative_constraints || []).join("、"),
+    };
+  };
+  const composed = buildPrompt();
   const current = ref;
   const head = current && s.heads[current.entity_id];
   const old = current && head?.revision_id !== current?.revision_id;
@@ -221,6 +242,26 @@ export function Scene({
         <b>{s.mode === "synthetic" ? "Synthetic · 合成测试" : "Manual · 手工上传"}</b>
         <span>{s.hint}</span>
       </div>
+      {!showGate && stylePayload && (
+        <div className="scene-stylebar">
+          <div>
+            <p className="kicker">当前项目风格</p>
+            <h3>{stylePayload.name}</h3>
+            <p>{stylePayload.art_direction}</p>
+            <p>
+              {stylePayload.camera?.projection} · 俯视{" "}
+              {stylePayload.camera?.pitch_degrees}° · 水平{" "}
+              {stylePayload.camera?.yaw_degrees}°
+            </p>
+            <div className="mini-swatches">
+              {stylePayload.palette.map((c: string) => (
+                <i key={c} style={{ background: c }} />
+              ))}
+            </div>
+          </div>
+          <button onClick={onBackStyle}>查看风格 / 返回风格建议</button>
+        </div>
+      )}
       {err && <p className="error">{err}</p>}
       {showGate ? (
         <section className="stage-empty">
@@ -230,32 +271,56 @@ export function Scene({
       ) : (
         <div className="style-layout">
           <div className="style-list">
-            <button className="primary" disabled={busy} onClick={() => open()}>
-              ＋ 新场景
-            </button>
-            {s.mode === "synthetic" && (
+            <div className="style-list-head">
+              <p className="kicker">统一创作入口</p>
               <input
                 aria-label="场景创作简报"
-                placeholder="场景创作简报"
+                placeholder="场景补充描述（可选，缺省使用通用场景）"
                 value={brief}
                 onChange={(e) => typeBrief(e.target.value)}
               />
-            )}
-            {s.mode === "synthetic" && (
               <button
-                disabled={busy || !brief.trim()}
+                className="primary"
+                disabled={busy || s.mode !== "synthetic"}
                 onClick={() =>
                   send("generate", "generate_scene", {
                     style_ref: styleCurrent,
-                    brief,
+                    brief: effectiveBrief,
                     source_artifacts: [],
                     prompt_overrides: null,
                   })
                 }
               >
-                {busy ? "处理中…" : "生成候选图"}
+                {busy ? "处理中…" : s.mode === "synthetic" ? "生成候选图" : "生成候选图（未开启）"}
               </button>
-            )}
+              <button
+                disabled={busy}
+                onClick={() => {
+                  open();
+                  setTimeout(() => fileRef.current?.click(), 0);
+                }}
+              >
+                上传已有参考图
+              </button>
+              <button disabled={busy} onClick={() => open()}>
+                ＋ 新候选（手动）
+              </button>
+              <details className="prompt-box">
+                <summary>继承的提示词（来自当前项目风格）</summary>
+                <p>正向：{composed.positive}</p>
+                <p>反向：{composed.negative}</p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigator.clipboard?.writeText(
+                      composed.positive + "\n--negative\n" + composed.negative,
+                    )
+                  }
+                >
+                  复制提示词
+                </button>
+              </details>
+            </div>
             {versions.map((x: any) => (
               x.ref && (
               <button
@@ -339,7 +404,12 @@ export function Scene({
                         base_ref: current,
                         input_refs: [],
                         expected_row_version: s.version,
-                        payload: { ...d, style: styleCurrent },
+                        payload: {
+                          ...d,
+                          style: styleCurrent,
+                          prompt: d.prompt || composed.positive,
+                          negative_prompt: d.negative_prompt,
+                        },
                       })
                     }
                   >

@@ -510,7 +510,7 @@ function App() {
                   pid={current.project_id}
                   name={current.name}
                   created_at={current.created_at}
-                  onContinue={() => navigate(1)}
+                  onOpen={navigate}
                 />
               ) : view === 1 && current ? (
                 <Style
@@ -518,6 +518,7 @@ function App() {
                   pid={current.project_id}
                   csrf={csrf}
                   onDirty={setStyleDirty}
+                  onEnterScene={() => navigate(2)}
                 />
               ) : view === 2 && current ? (
                 <Scene
@@ -525,6 +526,7 @@ function App() {
                   pid={current.project_id}
                   csrf={csrf}
                   onDirty={setSceneDirty}
+                  onBackStyle={() => navigate(1)}
                 />
               ) : view === 9 && current ? (
                 <>

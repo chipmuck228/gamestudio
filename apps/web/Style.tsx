@@ -29,10 +29,12 @@ export function Style({
   pid,
   csrf,
   onDirty,
+  onEnterScene,
 }: {
   pid: string;
   csrf: string;
   onDirty?: (dirty: boolean) => void;
+  onEnterScene?: () => void;
 }) {
   const url = "/api/v1/projects/" + pid + "/styles";
   const [s, set] = useState<any>(),
@@ -748,9 +750,12 @@ export function Style({
                   </div>
                 )}
                 {ref && ref.revision_id === s.current?.revision_id && (
-                  <p className="next-stage">
-                    美术风格已选用。下一阶段「场景参考图」尚未开放。
-                  </p>
+                  <div className="next-stage">
+                    <p>美术风格已选用为当前项目风格。</p>
+                    <button className="primary" onClick={onEnterScene}>
+                      进入场景参考图
+                    </button>
+                  </div>
                 )}
                 {ref &&
                   s.history
