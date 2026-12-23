@@ -37,3 +37,8 @@
 
 - Extraction.tsx 新增规格使用占位合法 asset_id，服务端覆盖真实 ID；保存失败不清空表单；JSON 导入直接按每次最新 row_version 提交；disposition 按资产独立；清单按精确 scene Ref 过滤。
 - 领域层：审批使用与 GET/records 相同的 context（style/scene）；Manifest 审批重查每个精确 Spec Ref；bbox 正数宽高与重复 definition/instance/mapping 校验。
+
+## 03A 收尾定向修正
+
+- Manifest 复用 Spec 的 entity_id/base_ref/kind/head/scene 严格修订门禁；AssetInstance.region 复用 Spec Region 校验；从已保存 Manifest 恢复逐资产 disposition。
+- 新增负例：manifest 跨 kind base_ref、instance 错误图片哈希。

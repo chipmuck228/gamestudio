@@ -20,6 +20,17 @@ def new_asset_id(s):
             return candidate
 
 
+def check_region(scene_sha, r):
+    require(r["image_sha256"] == scene_sha, "region", 409)
+    b = r["bbox_xywh_norm"]
+    require(
+        len(b) == 4 and all(0 <= v <= 1 for v in b) and b[2] > 0 and b[3] > 0
+        and b[0] + b[2] <= 1 and b[1] + b[3] <= 1,
+        "bbox",
+        422,
+    )
+
+
 def snapshot(db, pid):
     s = dict(version=0, heads={}, reviews={}, history=[])
     for seq, digest, data in db.execute(
@@ -113,16 +124,23 @@ def mutate(db, pid, actor, path, body, confirmation, context=None):
                 require(p["entity_id"] is None and p["base_ref"] is None, "base", 409)
                 payload["asset_id"] = new_asset_id(s)
             for r in payload["regions"]:
-                require(r["image_sha256"] == scene_image["sha256"], "region", 409)
-                b = r["bbox_xywh_norm"]
-                require(
-                    len(b) == 4 and all(0 <= v <= 1 for v in b) and b[2] > 0 and b[3] > 0
-                    and b[0] + b[2] <= 1 and b[1] + b[3] <= 1,
-                    "bbox",
-                    422,
-                )
+                check_region(scene_image["sha256"], r)
         else:
             require(payload.get("scene") == scene, "scene", 409)
+            if p["base_ref"]:
+                require(
+                    p["entity_id"] and p["base_ref"] == s["heads"].get(p["entity_id"])
+                    and p["base_ref"]["kind"] == "asset_manifest",
+                    "base",
+                    409,
+                )
+                prior_manifest = next(
+                    (x["record"]["payload"] for x in s["history"] if x["ref"] == p["base_ref"]),
+                    None,
+                )
+                require(prior_manifest and prior_manifest["scene"] == scene, "scene", 409)
+            else:
+                require(p["entity_id"] is None and p["base_ref"] is None, "base", 409)
             ids = set()
             for d in payload["definitions"]:
                 require(d["asset_id"] not in ids, "duplicate_definition", 409)
@@ -139,6 +157,7 @@ def mutate(db, pid, actor, path, body, confirmation, context=None):
             for inst in payload.get("instances", []):
                 require(inst["instance_id"] not in seen_instances, "duplicate_instance", 409)
                 require(inst["asset_id"] in ids, "instance", 409)
+                check_region(scene_image["sha256"], inst["region"])
                 seen_instances.add(inst["instance_id"])
         return record(db, pid, s, p["kind"], p["entity_id"], p["base_ref"], payload, [style, scene])
     validate(body, "api-commands")

@@ -61,6 +61,15 @@ export function Extraction({
       ),
     [s],
   );
+  useEffect(() => {
+    if (!manifests.length) return;
+    const latest = manifests[manifests.length - 1].record.payload;
+    setDispositions(
+      Object.fromEntries(
+        latest.definitions.map((d: any) => [d.spec.entity_id, d.disposition]),
+      ),
+    );
+  }, [manifests]);
 
   async function send(path: string, body: any, confirm = "") {
     wait(true);

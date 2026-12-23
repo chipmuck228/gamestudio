@@ -109,6 +109,8 @@ class Extraction(test_api.unittest.TestCase):
         # manifest save without spec approval should succeed
         manifest = dict(scene=scene, definitions=[dict(asset_id=asset_id, name=saved["name"], category="prop", spec=sref, priority="P1", disposition="include", variant_of=None)], instances=[])
         self.post(self.url, "records", "new_revision", dict(kind="asset_manifest", entity_id=None, base_ref=None, input_refs=[], expected_row_version=1, payload=manifest))
+        saved_manifest = self.c.get(self.url).json()["history"][-1]["record"]["payload"]
+        self.assertEqual(saved_manifest["definitions"][0]["disposition"], "include")
         # stale spec ref after revision
         rev = self.post(self.url, "records", "new_revision", dict(kind="asset_spec", entity_id=sref["entity_id"], base_ref=sref, input_refs=[], expected_row_version=2, payload=dict(spec, name="V2")))
         sref2 = rev["record_ref"]
@@ -116,3 +118,6 @@ class Extraction(test_api.unittest.TestCase):
         self.post(self.url, "records", "new_revision", dict(kind="asset_manifest", entity_id=None, base_ref=None, input_refs=[], expected_row_version=3, payload=stale_manifest), status=409)
         # cross-kind override
         self.post(self.url, "records", "new_revision", dict(kind="asset_manifest", entity_id=sref2["entity_id"], base_ref=sref2, input_refs=[], expected_row_version=3, payload=manifest), status=409)
+        # instance with bad region
+        bad_instance_manifest = dict(manifest, instances=[dict(instance_id="inst1", asset_id=asset_id, region=dict(image_sha256="0"*64, bbox_xywh_norm=[0,0,0.1,0.1], occlusion="none", confidence="high", observed="x", inferred=[]), estimated_transform=None, confidence="high")])
+        self.post(self.url, "records", "new_revision", dict(kind="asset_manifest", entity_id=None, base_ref=None, input_refs=[], expected_row_version=3, payload=bad_instance_manifest), status=409)
