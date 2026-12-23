@@ -40,6 +40,7 @@ export function Scene({
   const [err, error] = useState("");
   const [busy, wait] = useState(false);
   const gen = useRef(0);
+  const booted = useRef(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   async function load(savedId?: string) {
@@ -49,8 +50,20 @@ export function Scene({
     const data = await r.json();
     if (g !== gen.current) return;
     set(data);
-    if (savedId)
-      open(data.history.find((x: any) => x.ref.revision_id === savedId), true);
+    if (savedId) {
+      const item = data.history.find(
+        (x: any) => x.ref.revision_id === savedId,
+      );
+      if (item) open(item, true);
+    } else if (!booted.current) {
+      booted.current = true;
+      if (data.current_valid && data.current) {
+        const item = data.history.find(
+          (x: any) => x.ref.revision_id === data.current.revision_id,
+        );
+        if (item) open(item, true);
+      }
+    }
   }
   function open(x?: any, force = false) {
     if (
@@ -158,9 +171,11 @@ export function Scene({
     }
   }
   if (!s) return <p>{err || "正在读取场景…"}</p>;
-  const versions = s.history.filter(
-    (x: any) => x.ref.kind === "scene_reference",
-  );
+  const gallery = Object.values(s.scoped_heads || {})
+    .map((ref: any) =>
+      s.history.find((x: any) => x.ref.revision_id === ref.revision_id),
+    )
+    .filter(Boolean);
   const style = s.style;
   const styleCurrent = style?.current;
   const styleApproved =
@@ -194,6 +209,11 @@ export function Scene({
   const currentItem = current
     ? s.history.find((x: any) => x.ref.revision_id === current.revision_id)
     : null;
+  const historyVersions = s.history.filter(
+    (x: any) =>
+      x.ref.kind === "scene_reference" &&
+      x.ref.entity_id === current?.entity_id,
+  );
   const decisionOf = (x: any) => {
     let decision = "";
     for (const h of s.history)
@@ -321,7 +341,7 @@ export function Scene({
                 </button>
               </details>
             </div>
-            {versions.map((x: any) => (
+            {gallery.map((x: any) => (
               x.ref && (
               <button
                 key={x.ref.revision_id}
@@ -346,6 +366,27 @@ export function Scene({
                     {current ? statusOf(currentItem) : "新草稿"}
                   </span>
                 </div>
+                {current && historyVersions.length > 1 && (
+                  <label>
+                    历史修订
+                    <select
+                      value={current.revision_id}
+                      onChange={(e) =>
+                        open(
+                          s.history.find(
+                            (x: any) => x.ref.revision_id === e.target.value,
+                          ),
+                        )
+                      }
+                    >
+                      {historyVersions.map((x: any) => (
+                        <option key={x.ref.revision_id} value={x.ref.revision_id}>
+                          {x.record.payload.title} · {x.record.created_at}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <fieldset disabled={busy || !!old}>
                   <label>
                     场景标题

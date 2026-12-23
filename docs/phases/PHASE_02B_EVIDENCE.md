@@ -105,3 +105,13 @@
 ### 回归
 
 - contract 8、local 8、style 30、scene 13、pilot 20 全通过；TypeScript/Vite 通过；02B 手工场景 Chromium 通过。
+
+## 02B.Project.1 前端收尾
+
+- `apps/web/Scene.tsx` 使用服务端 `scoped_heads` 构建图库，仅展示当前精确 StyleProfile Ref 下的参考图 head；历史修订归入所选参考图的下拉；首次进入/刷新/切换风格后按后端 `current` 恢复有效图与预览，不自动选定。
+- 保留未保存保护、Synthetic、手工上传、审核、选用与生成流程。
+- 新增 `apps/web/scene-gallery-smoke.mjs`：同项目两风格、各自参考图、图库隔离、选定恢复、刷新与重启。
+
+### 回归
+
+- contract 8、local 8、style 30、scene 13、pilot 20 全通过；TypeScript/Vite 通过；01A、02A 手工、01B Pilot、02B 手工场景与风格作用域图库 Chromium 全通过。
