@@ -74,3 +74,22 @@ class Extraction(test_api.unittest.TestCase):
         self.post(self.url, "records", "new_revision", dict(kind="asset_spec", entity_id=None, base_ref=None, input_refs=[], expected_row_version=0, payload=self.spec_payload(style, scene)))
         page = self.c.get(self.url).json()
         self.assertEqual(len(page["heads"]), 1)
+        spec = page["history"][-1]["ref"]
+        self.post(
+            self.url,
+            "reviews",
+            "submit_review",
+            dict(target_ref=spec, decision="approve", gate="spec", reason="ok", evidence_refs=[], waived_advisory_codes=[], expected_row_version=page["version"]),
+            confirm="extraction-production-" + spec["content_sha256"],
+        )
+        spec_payload = next(
+            x["record"]["payload"] for x in self.c.get(self.url).json()["history"] if x["ref"] == spec
+        )
+        manifest = dict(
+            scene=scene,
+            definitions=[dict(asset_id=spec_payload["asset_id"], name=spec_payload["name"], category="prop", spec=spec, priority="P1", disposition="include", variant_of=None)],
+            instances=[],
+        )
+        v2 = self.c.get(self.url).json()["version"]
+        self.post(self.url, "records", "new_revision", dict(kind="asset_manifest", entity_id=None, base_ref=None, input_refs=[], expected_row_version=v2, payload=manifest))
+        self.assertEqual(len(self.c.get(self.url).json()["heads"]), 2)

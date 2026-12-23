@@ -4,6 +4,22 @@ from packages.domain.styles import snapshot as style_snapshot
 from packages.domain import scenes
 
 
+def asset_ids(s):
+    return {
+        x["record"]["payload"]["asset_id"]
+        for x in s["history"]
+        if x["ref"]["kind"] == "asset_spec"
+        and x["ref"]["revision_id"] == s["heads"][x["ref"]["entity_id"]]["revision_id"]
+    }
+
+
+def new_asset_id(s):
+    while True:
+        candidate = "a_" + uid()[2:18]
+        if candidate not in asset_ids(s):
+            return candidate
+
+
 def snapshot(db, pid):
     s = dict(version=0, heads={}, reviews={}, history=[])
     for seq, digest, data in db.execute(
@@ -69,17 +85,57 @@ def mutate(db, pid, actor, path, body, confirmation):
         require(p["kind"] in ("asset_spec", "asset_manifest") and not p["input_refs"], "command")
         payload = p["payload"]
         style = style_snapshot(db, pid)["current"]
-        require(style and payload.get("style") == style, "style", 409)
+        scene_state = scenes.snapshot(db, pid)
+        scene = scene_state["current"]
+        require(style and scene, "context", 409)
+        scene_image = next(
+            (x["record"]["payload"]["image"] for x in scene_state["history"] if x["ref"] == scene),
+            None,
+        )
+        require(scene_image is not None, "scene_image", 409)
         if p["kind"] == "asset_spec":
-            scene = scenes.snapshot(db, pid)["current"]
-            require(scene and payload.get("scene") == scene, "scene", 409)
+            require(payload.get("style") == style, "style", 409)
+            require(payload.get("scene") == scene, "scene", 409)
+            if p["base_ref"]:
+                require(
+                    p["entity_id"] and p["base_ref"] == s["heads"].get(p["entity_id"])
+                    and p["base_ref"]["kind"] == "asset_spec",
+                    "base",
+                    409,
+                )
+                prior = next(
+                    (x["record"]["payload"] for x in s["history"] if x["ref"] == p["base_ref"]),
+                    None,
+                )
+                require(prior and prior["scene"] == scene, "scene", 409)
+                payload["asset_id"] = prior["asset_id"]
+            else:
+                require(p["entity_id"] is None and p["base_ref"] is None, "base", 409)
+                payload["asset_id"] = new_asset_id(s)
+            for r in payload["regions"]:
+                require(r["image_sha256"] == scene_image["sha256"], "region", 409)
+                b = r["bbox_xywh_norm"]
+                require(
+                    len(b) == 4 and all(0 <= v <= 1 for v in b) and b[0] + b[2] <= 1 and b[1] + b[3] <= 1,
+                    "bbox",
+                    422,
+                )
         else:
-            scene = scenes.snapshot(db, pid)["current"]
-            require(scene and payload.get("scene") == scene, "scene", 409)
+            require(payload.get("scene") == scene, "scene", 409)
+            ids = set()
             for d in payload["definitions"]:
                 spec = s["heads"].get(d["spec"]["entity_id"])
-                require(spec and spec == d["spec"], "spec", 409)
+                require(spec and spec == d["spec"] and d["spec"]["kind"] == "asset_spec", "spec", 409)
                 require(s["reviews"].get(d["spec"]["entity_id"], {}).get("decision") == "approve", "spec", 409)
+                spec_payload = next(
+                    (x["record"]["payload"] for x in s["history"] if x["ref"] == spec),
+                    None,
+                )
+                require(spec_payload and spec_payload["scene"] == scene, "scene", 409)
+                require(d["asset_id"] == spec_payload["asset_id"], "asset_id", 409)
+                ids.add(d["asset_id"])
+            for inst in payload.get("instances", []):
+                require(inst["asset_id"] in ids, "instance", 409)
         return record(db, pid, s, p["kind"], p["entity_id"], p["base_ref"], payload, [style, scene])
     validate(body, "api-commands")
     p = body["payload"]
@@ -96,8 +152,34 @@ def mutate(db, pid, actor, path, body, confirmation):
     key = t["entity_id"]
     prev = s["reviews"].get(key, {})
     approved = prev.get("decision") == "approve"
-    require(p["gate"] in ("spec", "manifest") and p["reason"].strip(), "review")
+    require(
+        p["gate"] in ("spec", "manifest")
+        and (
+            (p["gate"] == "spec" and t["kind"] == "asset_spec")
+            or (p["gate"] == "manifest" and t["kind"] == "asset_manifest")
+        )
+        and p["reason"].strip(),
+        "review",
+    )
     require((p["decision"] == "revoke") == approved, "decision", 409)
+    if p["decision"] == "approve":
+        require(confirmation == "extraction-production-" + t["content_sha256"], "confirmation", 409)
+        payload = next((x["record"]["payload"] for x in s["history"] if x["ref"] == t), None)
+        require(payload is not None, "missing", 404)
+        style = style_snapshot(db, pid)["current"]
+        scene = scenes.snapshot(db, pid)["current"]
+        if t["kind"] == "asset_spec":
+            require(payload["style"] == style and payload["scene"] == scene, "context", 409)
+            require(
+                payload["provenance"]
+                and all(x["rights"] in ("owned", "licensed") for x in payload["provenance"]),
+                "rights",
+                409,
+            )
+        else:
+            require(payload["scene"] == scene, "context", 409)
+            for d in payload["definitions"]:
+                require(s["reviews"].get(d["spec"]["entity_id"], {}).get("decision") == "approve", "spec", 409)
     prior = prev.get("ref")
     return record(
         db, pid, s, "review_decision",
