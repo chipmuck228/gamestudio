@@ -15,3 +15,10 @@
 ## SHA
 
 - 受测代码 SHA：`d46ad9b8f39c88e98bae8eafad571a7937e5eb06`（上一轮）+ 本轮待提交。
+
+## 本轮审核修正
+
+- 统一 S2/S3 上下文：`scenes.current_ref` 按当前风格解析，API 层用 `verify_artifact` 校验当前图文件。
+- Manifest 保存/批准不再要求 Spec 已批准；允许先保存草稿 Spec、组装并审清单、再逐个审 Spec。
+- Spec 修订严格校验 entity_id/base_ref/kind/head/场景，禁止跨 kind 覆盖与伪造 parent。
+- Region 统一校验 image SHA、归一化 bbox；Manifest 实例映射校验。

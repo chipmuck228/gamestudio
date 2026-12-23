@@ -70,7 +70,7 @@ def record(db, pid, s, kind, key, parent, payload, inputs):
     return ref
 
 
-def mutate(db, pid, actor, path, body, confirmation):
+def mutate(db, pid, actor, path, body, confirmation, context=None):
     require(actor == "local", "human", 403)
     s = snapshot(db, pid)
     if path == "records":
@@ -84,9 +84,9 @@ def mutate(db, pid, actor, path, body, confirmation):
         )
         require(p["kind"] in ("asset_spec", "asset_manifest") and not p["input_refs"], "command")
         payload = p["payload"]
-        style = style_snapshot(db, pid)["current"]
+        style = context["style"] if context else style_snapshot(db, pid)["current"]
         scene_state = scenes.snapshot(db, pid)
-        scene = scene_state["current"]
+        scene = context["scene"] if context else scenes.current_ref(db, pid)
         require(style and scene, "context", 409)
         scene_image = next(
             (x["record"]["payload"]["image"] for x in scene_state["history"] if x["ref"] == scene),
@@ -126,7 +126,6 @@ def mutate(db, pid, actor, path, body, confirmation):
             for d in payload["definitions"]:
                 spec = s["heads"].get(d["spec"]["entity_id"])
                 require(spec and spec == d["spec"] and d["spec"]["kind"] == "asset_spec", "spec", 409)
-                require(s["reviews"].get(d["spec"]["entity_id"], {}).get("decision") == "approve", "spec", 409)
                 spec_payload = next(
                     (x["record"]["payload"] for x in s["history"] if x["ref"] == spec),
                     None,
@@ -178,8 +177,6 @@ def mutate(db, pid, actor, path, body, confirmation):
             )
         else:
             require(payload["scene"] == scene, "context", 409)
-            for d in payload["definitions"]:
-                require(s["reviews"].get(d["spec"]["entity_id"], {}).get("decision") == "approve", "spec", 409)
     prior = prev.get("ref")
     return record(
         db, pid, s, "review_decision",

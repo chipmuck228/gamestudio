@@ -121,6 +121,14 @@ def valid(db, pid, ref):
     return approved(db, pid, ref) and style_ok(db, pid, ref)
 
 
+def current_ref(db, pid):
+    style = style_snapshot(db, pid).get("current")
+    if not style:
+        return None
+    s = snapshot(db, pid)
+    return s["selections"].get(json.dumps(style, sort_keys=True))
+
+
 def mutate(db, pid, actor, path, body, confirmation):
     require(actor == "local", "human", 403)
     s = snapshot(db, pid)
