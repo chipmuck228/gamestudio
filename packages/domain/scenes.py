@@ -47,9 +47,16 @@ def snapshot(db, pid):
             key = obj["entity_id"]
             s["heads"][key] = ref
             s["reviews"].pop(key, None)
+            for k in list(s["selections"]):
+                if s["selections"][k]["entity_id"] == key:
+                    s["selections"].pop(k, None)
         else:
             key = obj["payload"]["target"]["entity_id"]
             s["reviews"][key] = dict(ref=ref, decision=obj["payload"]["decision"])
+            if obj["payload"]["decision"] == "revoke":
+                for k in list(s["selections"]):
+                    if s["selections"][k]["entity_id"] == key:
+                        s["selections"].pop(k, None)
         if s["current"] and s["current"]["entity_id"] == key:
             s["current"] = None
     return s
@@ -86,6 +93,9 @@ def save(db, pid, s, scene, key=None, base=None, style_ref=None):
     require((not key and not base) or (key in s["heads"] and s["heads"][key] == base), "stale", 409)
     require(style_ref is not None and approved_style(db, pid, style_ref), "style", 409)
     require(scene["style"] == style_ref, "style_ref", 409)
+    if key and base:
+        prior = next((x["record"]["payload"] for x in s["history"] if x["ref"] == base), None)
+        require(prior is not None and prior["style"] == style_ref, "cross_style", 409)
     check(scene)
     return record(db, pid, s, "scene_reference", key or uid(), base, scene, [style_ref])
 
@@ -114,7 +124,16 @@ def valid(db, pid, ref):
 def mutate(db, pid, actor, path, body, confirmation):
     require(actor == "local", "human", 403)
     s = snapshot(db, pid)
+    p = body["payload"]
     if path == "select":
+        require(
+            isinstance(p, dict)
+            and isinstance(p.get("target_ref"), dict)
+            and p["target_ref"].get("kind") == "scene_reference"
+            and all(k in p["target_ref"] for k in ("entity_id", "revision_id", "content_sha256")),
+            "selection",
+            422,
+        )
         require(
             body.get("command") == "select_scene"
             and set(body) == {"command", "payload"}
@@ -127,7 +146,6 @@ def mutate(db, pid, actor, path, body, confirmation):
             body.get("command") == {"records": "new_revision", "reviews": "submit_review"}.get(path),
             "command",
         )
-    p = body["payload"]
     require(
         type(p.get("expected_row_version")) is int
         and p["expected_row_version"] == s["version"],
@@ -139,6 +157,11 @@ def mutate(db, pid, actor, path, body, confirmation):
         style = style_snapshot(db, pid)["current"]
         return save(db, pid, s, p["payload"], p["entity_id"], p["base_ref"], style)
     t = p["target_ref"]
+    require(
+        isinstance(t, dict) and t.get("kind") == "scene_reference",
+        "kind",
+        422,
+    )
     require(t in s["heads"].values(), "stale", 409)
     key = t["entity_id"]
     prev = s["reviews"].get(key, {})

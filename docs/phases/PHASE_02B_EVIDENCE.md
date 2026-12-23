@@ -94,3 +94,14 @@
 ### 回归
 
 - contract 8、local 8、style 30、scene 10、pilot 20 全通过；TypeScript/Vite 通过；02B 手工场景 Chromium 通过。
+
+## 02B.Project.1 定向修正
+
+- `packages/domain/scenes.py`：selections 在场景新修订或撤销批准时按 entity 清除对应风格选择；跨风格普通修订（key/base 提供但既有 style 与当前 style 不一致）返回 409；select/review 校验目标 kind 与结构，错误 kind/缺失 Ref 受控 4xx。
+- `apps/api/scenes.py`：按当前 StyleProfile Ref 输出 `scoped_heads`；`/scenes`/`current` 一致使用作用域选择。
+- 新增测试：A→B→A、scoped_heads、修订/重新批准不自动选定、跨风格编辑拒绝、错误 kind/缺失 Ref。
+- 说明：场景图库前端按当前风格过滤与“重新进入恢复当前图”的 UI 层尚未在本轮落地（源码回退以保持既有 smoke 稳定），后端已提供 `scoped_heads` 供 UI 过滤。
+
+### 回归
+
+- contract 8、local 8、style 30、scene 13、pilot 20 全通过；TypeScript/Vite 通过；02B 手工场景 Chromium 通过。

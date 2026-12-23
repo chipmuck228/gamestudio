@@ -61,6 +61,15 @@ def attach(app, store):
                 state["current"] = state["selections"].get(key)
             else:
                 state["current"] = None
+            state["scoped_heads"] = {}
+            if style.get("current"):
+                for k, ref in state["heads"].items():
+                    payload = next(
+                        (x["record"]["payload"] for x in state["history"] if x["ref"] == ref),
+                        None,
+                    )
+                    if payload and payload.get("style") == style["current"]:
+                        state["scoped_heads"][k] = ref
             for item in state["history"]:
                 if item["ref"]["kind"] != "scene_reference":
                     item["approved"] = False
@@ -219,6 +228,7 @@ def attach(app, store):
                         422,
                     )
                     target = body["payload"]["target_ref"]
+                    require(target.get("kind") == "scene_reference", "kind", 422)
                     s = scenes.snapshot(db, pid)
                     scene_payload = next(
                         (x["record"]["payload"] for x in s["history"] if x["ref"] == target),

@@ -134,6 +134,42 @@ class Scenes(test_api.unittest.TestCase):
         self.post("select", "select_style", dict(target_ref=a, expected_row_version=self.c.get(self.surl).json()["version"]), url=self.surl)
         self.assertEqual(self.c.get(self.url + "/current").json(), a1)
 
+    def test_scoped_heads_and_reapproval(self):
+        a = self.approve_style()
+        a1 = self.make_scene("A1", a)
+        b = self.make_style("B", "Night")
+        b1 = self.make_scene("B1", b)
+        self.post("select", "select_style", dict(target_ref=a, expected_row_version=self.c.get(self.surl).json()["version"]), url=self.surl)
+        page = self.c.get(self.url).json()
+        self.assertEqual(set(page["scoped_heads"]), {a1["entity_id"]})
+        # edit A1 -> new revision clears selection; reapprove does not auto-select
+        v = page["version"]
+        payload = next(x["record"]["payload"] for x in page["history"] if x["ref"] == a1)
+        payload = dict(payload, title="A1v2")
+        self.post("records", "new_revision", dict(kind="scene_reference", entity_id=a1["entity_id"], base_ref=a1, input_refs=[], expected_row_version=v, payload=payload))
+        a2 = self.c.get(self.url).json()["history"][-1]["ref"]
+        self.assertIsNone(self.c.get(self.url + "/current").json())
+        self.post("reviews", "submit_review", dict(target_ref=a2, decision="approve", gate="scene", reason="ok", evidence_refs=[], waived_advisory_codes=[], expected_row_version=v + 1), confirm="scene-production-" + a2["content_sha256"])
+        self.assertIsNone(self.c.get(self.url + "/current").json())
+        self.post("select", "select_scene", dict(target_ref=a2, expected_row_version=v + 2))
+        self.assertEqual(self.c.get(self.url + "/current").json(), a2)
+
+    def test_cross_style_edit_rejected(self):
+        a = self.approve_style()
+        a1 = self.make_scene("A1", a)
+        self.make_style("B", "Night")
+        v = self.c.get(self.url).json()["version"]
+        page = self.c.get(self.url).json()
+        payload = dict(next(x["record"]["payload"] for x in page["history"] if x["ref"] == a1), title="Rebind")
+        self.post("records", "new_revision", dict(kind="scene_reference", entity_id=a1["entity_id"], base_ref=a1, input_refs=[], expected_row_version=v, payload=payload), status=409)
+
+    def test_wrong_kind_refs(self):
+        self.approve_style()
+        bad = dict(kind="style_profile", entity_id="e", revision_id="r", content_sha256="f"*64)
+        self.post("select", "select_scene", dict(target_ref=bad, expected_row_version=self.c.get(self.url).json()["version"]), status=422)
+        missing = dict(kind="scene_reference", entity_id="nope", revision_id="r_nope", content_sha256="e"*64)
+        self.post("select", "select_scene", dict(target_ref=missing, expected_row_version=self.c.get(self.url).json()["version"]), status=404)
+
     def upload(self, data=b"", mime="image/png", key=None):
         return self.c.post(
             self.url + "/upload",
