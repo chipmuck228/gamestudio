@@ -1,5 +1,7 @@
 # Phase 00 评审稿
 
+> 历史 Phase 00 评审。当前项目/风格/图的选择恢复与串行个人工作台范围以 [V0.3](../architecture/PERSONAL_PROJECT_PIPELINE_V0_3.md) 为准；原不可变契约保留。
+
 沿用[架构](../architecture/GAME_ASSET_STUDIO_ARCHITECTURE_V0.md) §§4–12、14 的表格和 INV-01…16。架构附录冻结为历史输入，contracts/v0.1 为候选机器源。以 [Web 补充](../architecture/WEB_DEPLOYMENT_ADDENDUM_V0_2.md) ARCH-017…022、目录规划和阶段表覆盖旧路线。生产七阶段与交付阶段独立编号。70 个 Sakura 条目只提供试点提示，四图不构成全局要求，单图遮挡面标 inferred，尺寸记录依据与容差。
 
 ## ADR 补充决策表（全部 Proposed）

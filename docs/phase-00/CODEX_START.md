@@ -1,5 +1,7 @@
 # Phase 00 — Codex Startup Brief
 
+> Historical Phase 00 brief. For current authorized implementation, read [V0.3](../architecture/PERSONAL_PROJECT_PIPELINE_V0_3.md) and [Phase 03/04 Codex task](../phases/PHASE_03_04_CODEX_START.md); this file preserves the original Phase 00 scope and does not override current authorization.
+
 > **V0.2 更新 / Web-first:** 必须同时阅读 `docs/architecture/WEB_DEPLOYMENT_ADDENDUM_V0_2.md`。该补充规范优先于 V0.1 中冲突的部署、UI 交付和阶段编号。Phase 00 仍仅设计；Phase 01A 交付真实本地 Web UI/API，Phase 01B 交付真实 Blender/GLB 审核闭环，Phase 07 云端部署，Phase 08 可选 Godot 场景组装。保留七阶段生产流程、人工审核、DSL Candidate 和不可变发布契约。
 
 

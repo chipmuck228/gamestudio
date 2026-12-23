@@ -511,6 +511,10 @@ form button {
   border-radius: 8px;
   padding: 10px 12px;
 }
+.next-stage.invalid {
+  color: #ff9c91;
+  border-color: #6b3030;
+}
 .jobs-panel {
   border: 1px solid #32363b;
   border-radius: 10px;
@@ -528,6 +532,62 @@ form button {
 }
 .job-row button {
   margin-right: 6px;
+}
+.scene-image img {
+  max-width: 100%;
+  border-radius: 10px;
+  border: 1px solid #32363b;
+  display: block;
+  margin: 8px 0;
+}
+.scene-image {
+  margin: 10px 0;
+}
+.scene-stylebar {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+  border: 1px solid #32363b;
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  background: #1a1c20;
+}
+.scene-stylebar h3 {
+  margin: 0 0 4px;
+}
+.prompt-box {
+  border: 1px solid #32363b;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  color: #aeb5bf;
+}
+.project-shell {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 18px;
+}
+.project-hero h2 {
+  margin: 6px 0;
+}
+.project-current {
+  display: grid;
+  gap: 12px;
+}
+.current-block {
+  border-top: 1px solid #2b2f34;
+  padding-top: 10px;
+}
+.roadmap .road-row {
+  width: 100%;
+  background: none;
+  text-align: left;
+}
+.road-row svg {
+  margin-left: auto;
+  color: #8fa5ad;
 }
 @media (max-width: 760px) {
   .app-sidebar {

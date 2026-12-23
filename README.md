@@ -1,6 +1,6 @@
 # Game Asset Studio
 
-Phase 01B · macOS 本地 P05 试点（待验收）。需要 Python 3.11+ 和 Node 22+、npm。仓库根目录执行：
+个人游戏资产生产工作台（Mac 本地优先）。当前 PR #6 为 Phase 02B Draft；已实现项目、风格、场景工作台及独立 P05 Pilot，通用 S3–S7 尚待实现。接续采用 [V0.3 个人项目生产规范](docs/architecture/PERSONAL_PROJECT_PIPELINE_V0_3.md) 及 [Codex 实施任务](docs/phases/PHASE_03_04_CODEX_START.md)。需要 Python 3.11+ 和 Node 22+、npm。仓库根目录执行：
 
 ```sh
 scripts/setup.sh

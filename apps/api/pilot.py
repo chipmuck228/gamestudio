@@ -128,6 +128,8 @@ def dispatch(c, path, body):
 def attach(app, store):
     from . import styles
     styles.attach(app,store)
+    from . import scenes
+    scenes.attach(app,store)
     base = "/api/v1/projects/{pid}/"
     # A successful transfer is necessary, never sufficient, for human review.
     from collections import deque

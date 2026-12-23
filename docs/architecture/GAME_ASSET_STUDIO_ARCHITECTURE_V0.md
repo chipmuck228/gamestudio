@@ -1,5 +1,7 @@
 # Game Asset Studio — 技术架构设计 V0.1
 
+> **V0.3 当前补充规范：** [PERSONAL_PROJECT_PIPELINE_V0_3.md](PERSONAL_PROJECT_PIPELINE_V0_3.md) 优先覆盖本文冲突的个人产品范围、项目/风格/参考图归属与选择恢复（尤其 §4.1、§4.2、§5）、UI（§13.3）及路线（§15）。选择另一风格/图不等于编辑或撤销已有批准；切回有效精确修订须恢复其进度。保留正式 schema、审批、Builder 安全、任务恢复和发布契约。本文及附录保留为历史基础。当前实施见 [Phase 03/04 Codex 任务](../phases/PHASE_03_04_CODEX_START.md)。
+
 > **V0.2 更新 / Web-first:** 必须同时阅读 `docs/architecture/WEB_DEPLOYMENT_ADDENDUM_V0_2.md`。该补充规范优先于 V0.1 中冲突的部署、UI 交付和阶段编号。Phase 00 仍仅设计；Phase 01A 交付真实本地 Web UI/API，Phase 01B 交付真实 Blender/GLB 审核闭环，Phase 07 云端部署，Phase 08 可选 Godot 场景组装。保留七阶段生产流程、人工审核、DSL Candidate 和不可变发布契约。
 
 
